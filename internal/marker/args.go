@@ -44,6 +44,8 @@ type Args struct {
 	taken  map[string]bool
 	inline bool
 	err    error
+	// shared holds the keys of Shared, which Len does not count.
+	shared map[string]bool
 }
 
 func newArgs(m Marker) *Args {
@@ -81,9 +83,26 @@ func (a *Args) NonEmpty(keys ...string) {
 	}
 }
 
-// Len returns the number of different arguments of the tag.
+// Shared returns the value of key and whether the tag holds it, as Optional
+// does, for an argument that many kinds share. Len does not count it.
+func (a *Args) Shared(key string) (string, bool) {
+	if a.shared == nil {
+		a.shared = map[string]bool{}
+	}
+	a.shared[key] = true
+	return a.Optional(key)
+}
+
+// Len returns the number of different arguments of the tag, other than the
+// ones that Shared read.
 func (a *Args) Len() int {
-	return len(a.values)
+	n := len(a.values)
+	for key := range a.shared {
+		if _, ok := a.values[key]; ok {
+			n--
+		}
+	}
+	return n
 }
 
 // Inline makes the body of the marker a part of its line, with no line ending

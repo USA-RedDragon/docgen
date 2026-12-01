@@ -40,7 +40,11 @@ func (g *Generator) unusedVars(pages []*page) []string {
 	used := map[string]bool{}
 	for _, pg := range pages {
 		for _, m := range pg.markers {
-			if h, ok := m.handler.(varUser); ok {
+			h := m.handler
+			if n, ok := h.(*noRepoHandler); ok {
+				h = n.handler
+			}
+			if h, ok := h.(varUser); ok {
 				for _, name := range h.varNames() {
 					used[name] = true
 				}

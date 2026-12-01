@@ -27,7 +27,7 @@ type repoHandler struct {
 }
 
 func (h *repoHandler) Bind(a *marker.Args) {
-	h.repo, _ = a.Optional(argRepo)
+	h.repo, _ = a.Shared(argRepo)
 	a.NonEmpty(argRepo)
 	h.handler.Bind(a)
 }
