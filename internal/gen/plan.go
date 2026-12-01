@@ -76,8 +76,9 @@ func (p *plan) load(arg string) string {
 
 // A toolRun is the result of one run of a program for the markers of a plan.
 type toolRun struct {
-	out string
-	err error
+	out    string
+	errOut string
+	err    error
 }
 
 // tool returns the run with the name key, and adds it to the plan with the
@@ -94,12 +95,25 @@ func (p *plan) cargoTool(key string, fn func(ctx context.Context) (string, error
 }
 
 func (p *plan) addTool(key string, fn func(ctx context.Context) (string, error), jobs *[]func(ctx context.Context)) *toolRun {
+	return p.addToolErr(key, func(ctx context.Context) (string, string, error) {
+		out, err := fn(ctx)
+		return out, "", err
+	}, jobs)
+}
+
+// cargoToolErr is cargoTool for a function that also returns the standard error
+// of the program, which the result keeps for an error about empty output.
+func (p *plan) cargoToolErr(key string, fn func(ctx context.Context) (string, string, error)) *toolRun {
+	return p.addToolErr(key, fn, &p.cargoJobs)
+}
+
+func (p *plan) addToolErr(key string, fn func(ctx context.Context) (string, string, error), jobs *[]func(ctx context.Context)) *toolRun {
 	if r := p.tools[key]; r != nil {
 		return r
 	}
 	r := &toolRun{}
 	p.tools[key] = r
-	*jobs = append(*jobs, func(ctx context.Context) { r.out, r.err = fn(ctx) })
+	*jobs = append(*jobs, func(ctx context.Context) { r.out, r.errOut, r.err = fn(ctx) })
 	return r
 }
 

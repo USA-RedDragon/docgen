@@ -363,7 +363,7 @@ func packageKinds(p *cargo.Package) []string {
 
 // rustUsageOf builds the binary bin of the crate pkg, runs it with args in a
 // slot and returns its usage as a code block.
-func (g *Generator) rustUsageOf(ctx context.Context, pkg, bin string, args []string, feats cargo.Features) (string, error) {
+func (g *Generator) rustUsageOf(ctx context.Context, pkg, bin string, args []string, feats cargo.Features, empty bool) (string, error) {
 	ws, p, err := g.cargoPackage(ctx, pkg)
 	if err != nil {
 		return "", err
@@ -384,7 +384,7 @@ func (g *Generator) rustUsageOf(ctx context.Context, pkg, bin string, args []str
 	defer release()
 	ctx, cancel := context.WithTimeout(ctx, gocmd.ToolTimeout)
 	defer cancel()
-	usage, err := g.runHelp(ctx, ws.Root, exe, bin, args)
+	usage, err := g.runHelp(ctx, ws.Root, exe, bin, args, empty)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", run, err)
 	}

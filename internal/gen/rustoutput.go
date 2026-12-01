@@ -2,6 +2,7 @@ package gen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -26,6 +27,7 @@ type rustOutput struct {
 	run   *toolRun
 	batch *doctestBatch
 	feat  featureArgs
+	rules *outputRules
 }
 
 // bind reads the Rust arguments of a. It returns false when the marker has none
@@ -69,6 +71,9 @@ func (r *rustOutput) bind(a *marker.Args) bool {
 		a.Fail("args= goes with example= or bin=, not doctest=")
 		return true
 	}
+	if hasDoctest {
+		r.rules.rejectExit(a, "doctest=")
+	}
 	r.crate = crate
 	switch {
 	case hasExample:
@@ -96,8 +101,12 @@ func (r *rustOutput) plan(p *plan) {
 	feats := p.gen.features(&r.feat)
 	key := strings.Join(append([]string{"rust", r.kind, r.crate, r.name, feats.Key()}, r.args...), "\x00")
 	p.rust()
-	r.run = p.cargoTool(key, func(ctx context.Context) (string, error) {
-		return p.gen.runTarget(ctx, r.crate, r.kind, r.name, r.args, feats)
+	merge, want := r.rules.hasExit, r.rules.exit
+	if merge {
+		key += fmt.Sprintf("\x00exit %d", want)
+	}
+	r.run = p.cargoToolErr(key, func(ctx context.Context) (string, string, error) {
+		return p.gen.runTarget(ctx, r.crate, r.kind, r.name, r.args, feats, merge, want)
 	})
 }
 
@@ -107,10 +116,19 @@ func (r *rustOutput) fill() (string, []outFile, error) {
 		if !ok {
 			return "", nil, fmt.Errorf("no result for doctest %s of %s", r.name, r.crate)
 		}
-		return res.text, nil, res.err
+		if res.err != nil {
+			return "", nil, res.err
+		}
+		if res.blank && !r.rules.empty {
+			return "", nil, errors.New("the doctest has no code\nadd empty=true if the code is meant to be empty")
+		}
+		return res.text, nil, nil
 	}
 	if r.run.err != nil {
 		return "", nil, r.run.err
+	}
+	if err := r.rules.checkEmpty(r.run.out, r.run.errOut, r.rules.hasExit); err != nil {
+		return "", nil, err
 	}
 	return markdown.Fence("text", r.run.out), nil, nil
 }

@@ -3,6 +3,7 @@ package gen
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/USA-RedDragon/docgen/internal/marker"
@@ -11,7 +12,8 @@ import (
 // A usageHandler is a docgen:usage marker: the output of the command in the
 // directory cmd with the arguments args, -h by default. A failed build, a crash,
 // an exit status other than 0, 1 or 2 and output with no line that starts with
-// usage and no flag line are errors.
+// usage and no flag line are errors, and so is output with nothing in it, unless
+// empty=true.
 //
 // With crate=, the command is a binary of a Cargo package, built with cargo, and
 // bin= names it.
@@ -22,9 +24,14 @@ type usageHandler struct {
 	args  []string
 	run   *toolRun
 	feat  featureArgs
+	rules outputRules
 }
 
 func (h *usageHandler) Bind(a *marker.Args) {
+	h.rules.bind(a)
+	if h.rules.hasExit {
+		a.Fail("has exit=; exit= goes with docgen:output cmd=, exec=, example= or bin=")
+	}
 	h.crate, _ = a.Optional(argCrate)
 	h.bin, _ = a.Optional(kindBin)
 	a.NonEmpty(argCrate, kindBin)
@@ -53,16 +60,16 @@ func (h *usageHandler) Bind(a *marker.Args) {
 func (h *usageHandler) plan(p *plan) {
 	if h.crate != "" {
 		feats := p.gen.features(&h.feat)
-		key := "usage crate " + h.crate + "\x00" + h.bin + "\x00" + feats.Key() + "\x00" + strings.Join(h.args, "\x00")
+		key := "usage crate " + h.crate + "\x00" + h.bin + "\x00" + feats.Key() + "\x00" + strings.Join(h.args, "\x00") + fmt.Sprintf("\x00empty %t", h.rules.empty)
 		p.rust()
 		h.run = p.cargoTool(key, func(ctx context.Context) (string, error) {
-			return p.gen.rustUsageOf(ctx, h.crate, h.bin, h.args, feats)
+			return p.gen.rustUsageOf(ctx, h.crate, h.bin, h.args, feats, h.rules.empty)
 		})
 		return
 	}
-	key := "usage " + h.cmd + "\x00" + strings.Join(h.args, "\x00")
+	key := "usage " + h.cmd + "\x00" + strings.Join(h.args, "\x00") + fmt.Sprintf("\x00empty %t", h.rules.empty)
 	h.run = p.tool(key, func(ctx context.Context) (string, error) {
-		return p.gen.usageOf(ctx, h.cmd, h.args)
+		return p.gen.usageOf(ctx, h.cmd, h.args, h.rules.empty)
 	})
 }
 

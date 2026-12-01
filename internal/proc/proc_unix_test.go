@@ -57,3 +57,21 @@ func TestRunCancelStopsGroup(t *testing.T) {
 		t.Fatal("Run did not return")
 	}
 }
+
+func TestRunCombinedOrderAndExit(t *testing.T) {
+	t.Parallel()
+	out, err := RunCombined(t.Context(), t.TempDir(), nil, "sh", "-c", "echo a; echo b >&2; echo c; exit 5")
+	if out != "a\nb\nc\n" {
+		t.Errorf("out %q", out)
+	}
+	if code, ok := ExitCode(err); !ok || code != 5 {
+		t.Errorf("exit code %d, %v", code, ok)
+	}
+	if _, ok := ExitCode(nil); ok {
+		t.Error("nil error has an exit code")
+	}
+	_, err = RunCombined(t.Context(), t.TempDir(), nil, "sh", "-c", "kill -9 $$")
+	if _, ok := ExitCode(err); ok {
+		t.Errorf("a signal has an exit code: %v", err)
+	}
+}

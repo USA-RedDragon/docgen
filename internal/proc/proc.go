@@ -27,6 +27,28 @@ func Run(ctx context.Context, dir string, env []string, name string, args ...str
 	return out.String(), errb.String(), err
 }
 
+// RunCombined is Run with one pipe for the standard output and the standard
+// error, so that the result holds both in the order that the tool wrote them.
+func RunCombined(ctx context.Context, dir string, env []string, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := RunGroup(ctx, cmd)
+	return out.String(), err
+}
+
+// ExitCode returns the exit status of the process that err reports, and false
+// when err is not the exit of a process, such as a process that a signal ended.
+func ExitCode(err error) (int, bool) {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) && ee.Exited() {
+		return ee.ExitCode(), true
+	}
+	return 0, false
+}
+
 // RunGroup runs cmd in a process group of its own, with the rules of Run. cmd
 // comes from exec.CommandContext with ctx.
 func RunGroup(ctx context.Context, cmd *exec.Cmd) error {

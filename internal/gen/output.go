@@ -28,9 +28,12 @@ type outputHandler struct {
 	command string
 	test    string
 	rust    rustOutput
+	rules   outputRules
 }
 
 func (h *outputHandler) Bind(a *marker.Args) {
+	h.rules.bind(a)
+	h.rust.rules = &h.rules
 	if h.rust.bind(a) {
 		return
 	}
@@ -47,12 +50,16 @@ func (h *outputHandler) Bind(a *marker.Args) {
 	if n != 1 || a.Len() != 1 {
 		a.Fail("must have exactly one of cmd=, exec= or test=")
 	}
+	if hasTest {
+		h.rules.rejectExit(a, "test=")
+	}
 	a.NonEmpty(argCmd, "exec", "test")
 }
 
 // program returns the key of the run of the marker, and false for a test.
 func (h *outputHandler) program() (programRun, bool) {
-	return programRun{cmd: h.cmd, command: h.command}, h.cmd != "" || h.command != ""
+	run := programRun{cmd: h.cmd, command: h.command, merge: h.rules.hasExit, exit: h.rules.exit}
+	return run, h.cmd != "" || h.command != ""
 }
 
 func (h *outputHandler) plan(p *plan) {
@@ -101,6 +108,9 @@ func (h *outputHandler) fill(_ context.Context, j job) (string, []outFile, error
 	if run.err != nil {
 		return "", nil, run.err
 	}
+	if err := h.rules.checkEmpty(run.out, run.errOut, h.rules.hasExit); err != nil {
+		return "", nil, err
+	}
 	return markdown.Fence("text", run.out), nil, nil
 }
 
@@ -121,8 +131,8 @@ func (h *outputHandler) fillTest(j job) (string, []outFile, error) {
 	if e.Output == "" && !e.EmptyOutput {
 		return "", nil, fmt.Errorf("func Example%s has no // Output: comment", name)
 	}
-	if e.EmptyOutput {
-		return "", nil, fmt.Errorf("func Example%s has an empty // Output: comment", name)
+	if e.EmptyOutput && !h.rules.empty {
+		return "", nil, fmt.Errorf("func Example%s has an empty // Output: comment\nadd empty=true if the output is meant to be empty", name)
 	}
 	if err := j.testErrs[pi.Path]; err != nil {
 		return "", nil, err

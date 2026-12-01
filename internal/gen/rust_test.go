@@ -64,12 +64,71 @@ func TestRustExample(t *testing.T) {
 
 func TestRustExampleEmptyOutput(t *testing.T) {
 	t.Parallel()
-	got, err := rustRun(t, "<!-- docgen:output crate=run-c example=silent -->\n<!-- /docgen:output -->\n")
+	got, err := rustRun(t, "<!-- docgen:output crate=run-c example=silent empty=true -->\n<!-- /docgen:output -->\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(got, "```text\n\n```") {
 		t.Errorf("page: %q", got)
+	}
+}
+
+func TestRustEmptyAndExit(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ marker, want string }{
+		{"crate=run-c example=silent", "the command printed nothing on stdout"},
+		{"crate=run-c example=silent empty=false", "add empty=true"},
+		{"crate=run-c example=silent exit=0", "printed nothing on stdout or stderr"},
+		{"crate=run-c example=fails", "the example failed"},
+		{"crate=run-c example=fails exit=0", "exited with status 3, expected 0"},
+		{"crate=run-c example=fails exit=4", "exited with status 3, expected 4"},
+		{"crate=run-c example=greet exit=3", "exited with status 0, expected 3"},
+		{"crate=run-c example=fails exit=256", "exit= is not a number from 0 to 255"},
+		{"crate=run-c example=fails exit=-1", "exit= is not a number from 0 to 255"},
+		{"crate=run-c example=fails exit=03", "exit= is not a number from 0 to 255"},
+		{"crate=run-c example=fails exit=x", "exit= is not a number from 0 to 255"},
+		{"crate=run-c example=fails empty=yes", "empty= is not true or false"},
+		{"crate=run-c doctest=double exit=0", "exit= goes with"},
+	} {
+		t.Run(c.marker, func(t *testing.T) {
+			t.Parallel()
+			_, err := rustRun(t, "<!-- docgen:output "+c.marker+" -->\n<!-- /docgen:output -->\n")
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("error %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+func TestRustUsageEmpty(t *testing.T) {
+	t.Parallel()
+	_, err := rustRun(t, "<!-- docgen:usage crate=run-c bin=quiet -->\n<!-- /docgen:usage -->\n")
+	if err == nil || !strings.Contains(err.Error(), "printed nothing on stdout or stderr") || !strings.Contains(err.Error(), "empty=true") {
+		t.Errorf("error %v", err)
+	}
+	got, err := rustRun(t, "<!-- docgen:usage crate=run-c bin=quiet empty=true -->\n<!-- /docgen:usage -->\n")
+	if err != nil || !strings.Contains(got, "```text\n\n```") {
+		t.Errorf("empty=true: %v, page %q", err, got)
+	}
+	_, err = rustRun(t, "<!-- docgen:usage crate=run-c bin=quiet exit=0 -->\n<!-- /docgen:usage -->\n")
+	if err == nil || !strings.Contains(err.Error(), "exit=") {
+		t.Errorf("exit=: %v", err)
+	}
+}
+
+func TestRustExit(t *testing.T) {
+	t.Parallel()
+	page := "<!-- docgen:output crate=run-c example=fails exit=3 -->\n<!-- /docgen:output -->\n\n" +
+		"<!-- docgen:output crate=run-c example=greet exit=0 -->\n<!-- /docgen:output -->\n\n" +
+		"<!-- docgen:output crate=run-c example=silent exit=0 empty=true -->\n<!-- /docgen:output -->\n"
+	got, err := rustRun(t, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"```text\nthe example failed\n```", "```text\nHello, world!\n```", "```text\n\n```"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("page lacks %q:\n%s", want, got)
+		}
 	}
 }
 
@@ -102,7 +161,7 @@ func TestRustErrors(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ tag, want string }{
 		{"crate=run-c example=nope", "crate run-c has no example nope; its examples are: fails, greet, silent"},
-		{"crate=run-c bin=nope", "crate run-c has no binary nope; its binaries are: run-c"},
+		{"crate=run-c bin=nope", "crate run-c has no binary nope; its binaries are: quiet, run-c"},
 		{"crate=limits bin=x", "crate limits has no binary"},
 		{"crate=nope example=a", "nope"},
 		{"crate=run-c example=fails", "the example failed"},

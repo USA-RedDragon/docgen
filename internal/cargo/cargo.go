@@ -139,12 +139,28 @@ func (r *Runner) Exec(ctx context.Context, dir, name string, args ...string) (st
 	return r.exec(ctx, nil, nil, dir, name, args...)
 }
 
-// exec runs the program name in one slot of Acquire, and then, when lock is
-// not nil, with the lock of the target directory that lock takes and unlock
-// releases. The slot comes first: a command that holds the lock waits for
-// nothing but its process, so a command that waits for the lock with a slot
-// cannot keep a holder of the lock from its slot.
+// ExecCombined is Exec with one pipe for the standard output and the standard
+// error, as proc.RunCombined has it.
+func (r *Runner) ExecCombined(ctx context.Context, dir, name string, args ...string) (string, error) {
+	out, _, err := r.do(ctx, nil, nil, func(ctx context.Context, env []string) (string, string, error) {
+		out, err := proc.RunCombined(ctx, dir, env, name, args...)
+		return out, "", err
+	})
+	return out, err
+}
+
 func (r *Runner) exec(ctx context.Context, lock, unlock func(), dir, name string, args ...string) (string, string, error) {
+	return r.do(ctx, lock, unlock, func(ctx context.Context, env []string) (string, string, error) {
+		return proc.Run(ctx, dir, env, name, args...)
+	})
+}
+
+// do calls run in one slot of Acquire, and then, when lock is not nil, with the
+// lock of the target directory that lock takes and unlock releases. The slot
+// comes first: a command that holds the lock waits for nothing but its process,
+// so a command that waits for the lock with a slot cannot keep a holder of the
+// lock from its slot.
+func (r *Runner) do(ctx context.Context, lock, unlock func(), run func(ctx context.Context, env []string) (string, string, error)) (string, string, error) {
 	env, err := r.Env()
 	if err != nil {
 		return "", "", err
@@ -165,7 +181,7 @@ func (r *Runner) exec(ctx context.Context, lock, unlock func(), dir, name string
 	}
 	ctx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
 	defer cancel()
-	return proc.Run(ctx, dir, env, name, args...)
+	return run(ctx, env)
 }
 
 // LockedError returns err with the standard error of a cargo command, and with

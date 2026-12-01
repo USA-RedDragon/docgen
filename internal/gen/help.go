@@ -25,7 +25,7 @@ var (
 
 // usageOf builds the command in the directory cmdDir, runs it with args and
 // returns its usage as a code block.
-func (g *Generator) usageOf(ctx context.Context, cmdDir string, args []string) (string, error) {
+func (g *Generator) usageOf(ctx context.Context, cmdDir string, args []string, empty bool) (string, error) {
 	if err := g.mod.LocalDir("cmd", cmdDir); err != nil {
 		return "", err
 	}
@@ -54,7 +54,7 @@ func (g *Generator) usageOf(ctx context.Context, cmdDir string, args []string) (
 	if err != nil {
 		return "", fmt.Errorf("go build %s: %w", cmdDir, err)
 	}
-	usage, err := g.runHelp(ctx, mod, bin, name, args)
+	usage, err := g.runHelp(ctx, mod, bin, name, args, empty)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", run, err)
 	}
@@ -82,7 +82,7 @@ func (g *Generator) buildCommand(ctx context.Context, mod, pkg, work string) (st
 
 // runHelp runs the binary bin with args, as the program name, and returns what
 // it prints, standard error first.
-func (g *Generator) runHelp(ctx context.Context, dir, bin, name string, args []string) (string, error) {
+func (g *Generator) runHelp(ctx context.Context, dir, bin, name string, args []string, empty bool) (string, error) {
 	env, err := g.session.Env(ctx)
 	if err != nil {
 		return "", err
@@ -111,6 +111,12 @@ func (g *Generator) runHelp(ctx context.Context, dir, bin, name string, args []s
 	}
 	if code > 2 {
 		return "", fmt.Errorf("%w\n%s", err, usage)
+	}
+	if blank(usage) {
+		if empty {
+			return "", nil
+		}
+		return "", errors.New("the command printed nothing on stdout or stderr, so it has no usage\nadd empty=true if the output is meant to be empty")
 	}
 	if !usageLine.MatchString(usage) && !flagLine.MatchString(usage) {
 		return "", fmt.Errorf("the command printed no usage:\n%s", usage)

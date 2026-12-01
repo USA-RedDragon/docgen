@@ -29,8 +29,9 @@ type doctestBatch struct {
 
 // A docResult is the body or the error of one doctest marker.
 type docResult struct {
-	text string
-	err  error
+	text  string
+	blank bool
+	err   error
 }
 
 // batchOf returns the batch of crate, and adds its run to the plan when the
@@ -176,6 +177,7 @@ func (b *doctestBatch) run(ctx context.Context, g *Generator) {
 func (b *doctestBatch) show(ws *cargo.Workspace, item string, tests []doctest, runFail error) docResult {
 	slices.SortFunc(tests, func(x, y doctest) int { return x.line - y.line })
 	var blocks []string
+	allBlank := true
 	for _, t := range tests {
 		switch {
 		case strings.HasPrefix(t.result, "ignored"):
@@ -199,8 +201,9 @@ func (b *doctestBatch) show(ws *cargo.Workspace, item string, tests []doctest, r
 			return docResult{err: fmt.Errorf("doctest of %s at %s:%d: %w", item, t.file, t.line, err)}
 		}
 		blocks = append(blocks, markdown.Fence("rust", code))
+		allBlank = allBlank && blank(code)
 	}
-	return docResult{text: strings.Join(blocks, "\n\n")}
+	return docResult{text: strings.Join(blocks, "\n\n"), blank: allBlank}
 }
 
 // listDoctests returns the paths of the doctests of crate with the cargo flags flags, or nil when cargo
