@@ -91,12 +91,12 @@
 // The output of a program, a command or an Example, or the checked code of a
 // Rust doctest.
 //
-//	docgen:output cmd=<dir> [repo=<name>]
-//	docgen:output exec="<command>" [repo=<name>]
-//	docgen:output test=<pkg>.<ExampleName> [repo=<name>]
-//	docgen:output crate=<package> example=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
-//	docgen:output crate=<package> bin=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
-//	docgen:output crate=<package> doctest=<path::item> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output cmd=<dir> [exit=<n>] [empty=<bool>] [repo=<name>]
+//	docgen:output exec="<command>" [exit=<n>] [empty=<bool>] [repo=<name>]
+//	docgen:output test=<pkg>.<ExampleName> [empty=<bool>] [repo=<name>]
+//	docgen:output crate=<package> example=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output crate=<package> bin=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output crate=<package> doctest=<path::item> [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // The arguments:
 //
@@ -110,9 +110,32 @@
 //     `test=machine.ExampleLamp`. `test=machine.Example` is the Example of the
 //     package itself.
 //
-// The output must be the same on each run, or check fails. A program or command
-// with no output gives an empty block, and an Example with an empty `// Output:`
-// comment is an error.
+// The output must be the same on each run, or check fails.
+//
+// Output with nothing in it, or only white space, is an error, so that a block
+// never ships empty by mistake. The error names the marker, says that the
+// command printed nothing on stdout, and holds what it wrote to standard error.
+// This covers `cmd=`, `exec=`, `test=` (an Example with an empty `// Output:`
+// comment), `example=`, `bin=` and `doctest=` (a doctest with no code), and
+// `docgen:usage`. A command such as `cd dir && tool; true` that fails and
+// writes only to standard error is the usual cause. These two arguments change
+// the rules:
+//
+//   - `empty=true` allows empty output, and the block is then empty. It does not
+//     require empty output: output that is not empty is shown as usual. The
+//     default is `empty=false`.
+//   - `exit=<n>` goes with `cmd=`, `exec=`, `example=` and `bin=`. `n` is a whole
+//     number from 0 to 255, with no sign and no leading zero. The command must
+//     end with exactly that exit status, and any other status, 0 included, is an
+//     error that names the expected and the actual status and shows the output.
+//     `exit=0` is allowed: it asks for success and the combined output. With
+//     `exit=`, the block holds the standard output and the standard error
+//     together, in the order the program wrote them, since both go through one
+//     pipe as a terminal shows them. Without `exit=`, a nonzero exit status is an
+//     error and the block holds the standard output only. A program that a
+//     signal ended is an error with `exit=` too. The empty rule applies to the
+//     combined output. `exit=` with `test=`, `doctest=` or `docgen:usage` is an
+//     error.
 //
 // A marker with `crate=` is for Rust (see Rust crates). A marker with `crate=`
 // and any of `cmd=`, `exec=`, `test=` or `pkg=` is an error, and so is one with
@@ -123,7 +146,7 @@
 //     package, in a block of text. docgen builds it with `cargo build --locked
 //     --example` and runs it in the directory of the Cargo workspace. A nonzero
 //     exit status is an error that holds the standard error of the example,
-//     and an example with no output gives an empty block. An example that the
+//     unless `exit=` expects it. An example that the
 //     package does not have is an error that lists the examples that it has.
 //   - `bin=` is the same for a binary target of the package, built with `cargo
 //     build --locked --bin`.
@@ -1007,8 +1030,8 @@
 //
 // The usage of a command.
 //
-//	docgen:usage cmd=<dir> [args="<args>"] [repo=<name>]
-//	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:usage cmd=<dir> [args="<args>"] [empty=<bool>] [repo=<name>]
+//	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // docgen builds the command in that directory, relative to the repository root,
 // and runs it with `-h`. With `args=`, the arguments are that value, split on spaces, such as
@@ -1029,6 +1052,11 @@
 // error. This also applies to arguments that do not ask for help, so a command
 // such as `version` must print a usage line or a flag line, such as
 // `usage: tool version`.
+//
+// Output with nothing in it is an error that says the command printed nothing
+// on stdout or stderr. `empty=true` allows it, and the block is then empty.
+// `exit=` is an error on `docgen:usage`, which has its own rules for the exit
+// status.
 //
 // With `repo=`, `cmd=` is a directory of the repository of that entry of the
 // `repos` setting and `crate=` a package of its Cargo workspace (see Remote

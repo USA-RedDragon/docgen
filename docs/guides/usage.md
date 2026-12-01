@@ -113,3 +113,5 @@ Options:
 `bin=` can be left out when the package has one binary. The build goes into a directory of the run, and one run builds a binary once for all markers. `Cargo.lock` must be up to date.
 
 For details, see [`docgen:usage`](../reference/markers.md#docgenusage).
+
+A command that prints nothing has no usage, and the marker is an error that says so. `empty=true` allows an empty block. `exit=` is not accepted on `docgen:usage`.

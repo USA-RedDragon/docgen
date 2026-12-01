@@ -22,12 +22,12 @@ Each box is the output of a [`docgen:docgen`](#docgendocgen) marker over a page 
 <!-- docgen:doc pkg=. section="docgen:output" -->
 The output of a program, a command or an Example, or the checked code of a Rust doctest.
 
-	docgen:output cmd=<dir> [repo=<name>]
-	docgen:output exec="<command>" [repo=<name>]
-	docgen:output test=<pkg>.<ExampleName> [repo=<name>]
-	docgen:output crate=<package> example=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
-	docgen:output crate=<package> bin=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
-	docgen:output crate=<package> doctest=<path::item> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+	docgen:output cmd=<dir> [exit=<n>] [empty=<bool>] [repo=<name>]
+	docgen:output exec="<command>" [exit=<n>] [empty=<bool>] [repo=<name>]
+	docgen:output test=<pkg>.<ExampleName> [empty=<bool>] [repo=<name>]
+	docgen:output crate=<package> example=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+	docgen:output crate=<package> bin=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+	docgen:output crate=<package> doctest=<path::item> [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 The arguments:
 
@@ -35,11 +35,16 @@ The arguments:
   - `exec=` is the standard output of a shell command, run with `sh -c` in the repository root. A nonzero exit status is an error.
   - `test=` is the expected output of an Example function, as written in its `// Output:` comment. `go test` fails when the real output differs, so the page cannot hold wrong output. Give the package and the function, such as `test=machine.ExampleLamp`. `test=machine.Example` is the Example of the package itself.
 
-The output must be the same on each run, or check fails. A program or command with no output gives an empty block, and an Example with an empty `// Output:` comment is an error.
+The output must be the same on each run, or check fails.
+
+Output with nothing in it, or only white space, is an error, so that a block never ships empty by mistake. The error names the marker, says that the command printed nothing on stdout, and holds what it wrote to standard error. This covers `cmd=`, `exec=`, `test=` (an Example with an empty `// Output:` comment), `example=`, `bin=` and `doctest=` (a doctest with no code), and `docgen:usage`. A command such as `cd dir && tool; true` that fails and writes only to standard error is the usual cause. These two arguments change the rules:
+
+  - `empty=true` allows empty output, and the block is then empty. It does not require empty output: output that is not empty is shown as usual. The default is `empty=false`.
+  - `exit=<n>` goes with `cmd=`, `exec=`, `example=` and `bin=`. `n` is a whole number from 0 to 255, with no sign and no leading zero. The command must end with exactly that exit status, and any other status, 0 included, is an error that names the expected and the actual status and shows the output. `exit=0` is allowed: it asks for success and the combined output. With `exit=`, the block holds the standard output and the standard error together, in the order the program wrote them, since both go through one pipe as a terminal shows them. Without `exit=`, a nonzero exit status is an error and the block holds the standard output only. A program that a signal ended is an error with `exit=` too. The empty rule applies to the combined output. `exit=` with `test=`, `doctest=` or `docgen:usage` is an error.
 
 A marker with `crate=` is for Rust (see Rust crates). A marker with `crate=` and any of `cmd=`, `exec=`, `test=` or `pkg=` is an error, and so is one with `example=`, `bin=`, `doctest=` or `args=` and no `crate=`. It has exactly one of these:
 
-  - `example=` is the standard output of the example of that name of the package, in a block of text. docgen builds it with `cargo build --locked --example` and runs it in the directory of the Cargo workspace. A nonzero exit status is an error that holds the standard error of the example, and an example with no output gives an empty block. An example that the package does not have is an error that lists the examples that it has.
+  - `example=` is the standard output of the example of that name of the package, in a block of text. docgen builds it with `cargo build --locked --example` and runs it in the directory of the Cargo workspace. A nonzero exit status is an error that holds the standard error of the example, unless `exit=` expects it. An example that the package does not have is an error that lists the examples that it has.
   - `bin=` is the same for a binary target of the package, built with `cargo build --locked --bin`.
   - `args=` goes with `example=` or `bin=` and holds the arguments of the program, split on white space. A part in double quotes is one argument, also with spaces. `args=` with `doctest=` is an error.
   - `doctest=` is the code of the doctests in the doc comment of an item, as one Rust code block for each doctest, in the order of the file. Give the path of the item in the crate as rustdoc names it, such as `double`, `shapes::area` or `Counter::next`, with no leading `crate::`. A crate name or `crate` alone is the doc comment of the crate itself. rustdoc hides the lines that start with `# ` and a line that is only `#`, and the code block has none of them, and `##` shows as `#`. Rust has no output to compare, so the page shows code and not output. The markers of one crate run in one `cargo test --locked --doc`, and update and check fail when a doctest fails to compile or fails when it runs, so a page cannot show a broken example. A doctest with `no_run` only compiles, and one with `compile_fail` must not compile. A doctest with `ignore` is an error, as nothing checks it. An item with no doctest is an error that lists the items that have one, and so is a crate with no library. The code is read from `///`, `//!` and `/** */` comments; a doc comment from a `#[doc]` attribute or a macro is an error.
@@ -129,6 +134,86 @@ module github.com/USA-RedDragon/docgen/v2
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A command that fails on purpose, with `exit=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/fail/main.go symbol=main -->
+```go
+func main() {
+	fmt.Println("loading lamp.yaml")
+	fmt.Fprintln(os.Stderr, "error: lamp.yaml: no such file")
+	os.Exit(2)
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-output-exit.md -->
+#### Before
+
+```
+<!-- docgen:output cmd=v2/examples/fail exit=2 -->
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="echo checking; echo 'error: lamp.yaml not found' >&2; exit 1" exit=1 -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output cmd=v2/examples/fail exit=2 -->
+```text
+loading lamp.yaml
+error: lamp.yaml: no such file
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="echo checking; echo 'error: lamp.yaml not found' >&2; exit 1" exit=1 -->
+```text
+checking
+error: lamp.yaml not found
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A command with no output, with `empty=true`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/quiet/main.go symbol=main -->
+```go
+func main() {}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-output-empty.md -->
+#### Before
+
+```
+<!-- docgen:output exec="grep unknown v2/go.mod; true" empty=true -->
+<!-- /docgen:output -->
+
+<!-- docgen:output cmd=v2/examples/quiet empty=true -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output exec="grep unknown v2/go.mod; true" empty=true -->
+```text
+
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output cmd=v2/examples/quiet empty=true -->
+```text
+
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 #### The output of a Rust example or binary, with `crate=` and `example=` or `bin=`
 
 <!-- site:editor -->
@@ -178,6 +263,65 @@ Hello, Lovelace!
 <!-- docgen:output crate=run-c bin=run-c -->
 ```text
 Hello, bin!
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A Rust example that fails on purpose, with `exit=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/run-c/examples/fails.rs -->
+```rust
+fn main() {
+    eprintln!("the example failed");
+    std::process::exit(3);
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-run-exit.md -->
+#### Before
+
+```
+<!-- docgen:output crate=run-c example=fails exit=3 -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output crate=run-c example=fails exit=3 -->
+```text
+the example failed
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A Rust example with no output, with `empty=true`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/run-c/examples/silent.rs -->
+```rust
+fn main() {}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-run-empty.md -->
+#### Before
+
+```
+<!-- docgen:output crate=run-c example=silent empty=true -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output crate=run-c example=silent empty=true -->
+```text
+
 ```
 <!-- /docgen:output -->
 ````
@@ -3254,14 +3398,16 @@ upstream-rust:
 <!-- docgen:doc pkg=. section="docgen:usage" -->
 The usage of a command.
 
-	docgen:usage cmd=<dir> [args="<args>"] [repo=<name>]
-	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+	docgen:usage cmd=<dir> [args="<args>"] [empty=<bool>] [repo=<name>]
+	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 docgen builds the command in that directory, relative to the repository root, and runs it with `-h`. With `args=`, the arguments are that value, split on spaces, such as `args="help config"` or `args=--help`. In the value, `\"` starts and ends an argument with spaces: `args="--name \"a b\""`.
 
 With `crate=`, the command is a binary of a Cargo package (see Rust crates), not a Go command, and `cmd=` is an error with it. `bin=` is the name of the binary. It can be left out when the package has one binary, and a name that the package does not have is an error that lists the ones it has. docgen builds the binary with `cargo build --locked --bin`. The rules for the output are the ones below, so a binary that uses clap prints its usage with `-h`, and a subcommand with `args="help <name>"` or `args="<name> --help"`. `bin=` with no `crate=` is an error.
 
 A build failure, a panic, an exit status other than 0, 1 or 2, or output with no line that starts with usage, in any letter case, and no flag line, is an error. This also applies to arguments that do not ask for help, so a command such as `version` must print a usage line or a flag line, such as `usage: tool version`.
+
+Output with nothing in it is an error that says the command printed nothing on stdout or stderr. `empty=true` allows it, and the block is then empty. `exit=` is an error on `docgen:usage`, which has its own rules for the exit status.
 
 With `repo=`, `cmd=` is a directory of the repository of that entry of the `repos` setting and `crate=` a package of its Cargo workspace (see Remote repositories).
 <!-- /docgen:doc -->
@@ -3405,6 +3551,62 @@ Usage: demo label [OPTIONS]
 Options:
       --prefix <PREFIX>  Text to put before the jobs [default: jobs]
   -h, --help             Print help
+```
+<!-- /docgen:usage -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A command with no usage text, with `empty=true`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/quiet/main.go symbol=main -->
+```go
+func main() {}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-usage-empty.md -->
+#### Before
+
+```
+<!-- docgen:usage cmd=v2/examples/quiet empty=true -->
+<!-- /docgen:usage -->
+```
+
+#### After
+
+````
+<!-- docgen:usage cmd=v2/examples/quiet empty=true -->
+```text
+
+```
+<!-- /docgen:usage -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A Rust binary with no usage text, with `empty=true`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/run-c/src/bin/quiet.rs -->
+```rust
+fn main() {}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-usage-empty.md -->
+#### Before
+
+```
+<!-- docgen:usage crate=run-c bin=quiet empty=true -->
+<!-- /docgen:usage -->
+```
+
+#### After
+
+````
+<!-- docgen:usage crate=run-c bin=quiet empty=true -->
+```text
+
 ```
 <!-- /docgen:usage -->
 ````

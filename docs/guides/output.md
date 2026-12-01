@@ -88,7 +88,7 @@ module github.com/USA-RedDragon/docgen/v2
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
-Both run on each `update` and `check`, also in CI. The output must be the same on each run, and a nonzero exit status is an error.
+Both run on each `update` and `check`, also in CI. The output must be the same on each run. A nonzero exit status is an error, and so is output with nothing in it (see Troubleshooting).
 
 ## A Rust example or binary
 
@@ -203,3 +203,86 @@ assert_eq!(run_c::shapes::area(5, 5), 25);
 The path of the item is the one that rustdoc prints, such as `shapes::area` or `Counter::next`. A doctest with `ignore`, an item with no doctest and a crate with no library are errors.
 
 For all options, see [`docgen:output`](../reference/markers.md#docgenoutput).
+
+## Troubleshooting
+
+An output block that would be empty is an error, so a page never ships an empty code block. The error says that the command printed nothing on stdout and shows what it wrote to standard error. A command like `cd tools && tool run; true` that fails and prints only an error message gives this error, because `; true` hides the failure and the message is on standard error.
+
+- To show a command that fails on purpose, add `exit=<n>`, the exit status that it must end with. Any other status is an error that names the expected and the actual status. The block then holds the standard output and the standard error together, in the order the program wrote them, as a terminal shows them. `exit=` works with `cmd=`, `exec=`, `example=` and `bin=`.
+- To show output that is meant to be empty, add `empty=true`. It allows empty output and does not require it.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/fail/main.go symbol=main -->
+```go
+func main() {
+	fmt.Println("loading lamp.yaml")
+	fmt.Fprintln(os.Stderr, "error: lamp.yaml: no such file")
+	os.Exit(2)
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-output-exit.md -->
+#### Before
+
+```
+<!-- docgen:output cmd=v2/examples/fail exit=2 -->
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="echo checking; echo 'error: lamp.yaml not found' >&2; exit 1" exit=1 -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output cmd=v2/examples/fail exit=2 -->
+```text
+loading lamp.yaml
+error: lamp.yaml: no such file
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="echo checking; echo 'error: lamp.yaml not found' >&2; exit 1" exit=1 -->
+```text
+checking
+error: lamp.yaml not found
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/quiet/main.go symbol=main -->
+```go
+func main() {}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-output-empty.md -->
+#### Before
+
+```
+<!-- docgen:output exec="grep unknown v2/go.mod; true" empty=true -->
+<!-- /docgen:output -->
+
+<!-- docgen:output cmd=v2/examples/quiet empty=true -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output exec="grep unknown v2/go.mod; true" empty=true -->
+```text
+
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output cmd=v2/examples/quiet empty=true -->
+```text
+
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->

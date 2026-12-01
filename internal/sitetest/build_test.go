@@ -1036,7 +1036,7 @@ func TestStatesBoxListsTheDiagram(t *testing.T) {
 		images    []string
 	}{
 		{"docs/guides/state-machines.md", "guides/state-machines.html", append(slices.Clone(goDiagrams), rustDiagrams...), 4, nil},
-		{"docs/reference/markers.md", "reference/markers.html", append(slices.Clone(goDiagrams), remoteDiagrams...), 67, []string{"internal/cli/testdata/remote/docs/shared/img/diagram.svg", "internal/cli/testdata/remote/docs/shared/img/logo.svg"}},
+		{"docs/reference/markers.md", "reference/markers.html", append(slices.Clone(goDiagrams), remoteDiagrams...), 73, []string{"internal/cli/testdata/remote/docs/shared/img/diagram.svg", "internal/cli/testdata/remote/docs/shared/img/logo.svg"}},
 	} {
 		t.Run(c.page, func(t *testing.T) {
 			t.Parallel()
