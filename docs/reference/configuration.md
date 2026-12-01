@@ -31,6 +31,8 @@ The settings of `docgen`, with the key in `.docgen.yaml`, the environment variab
 - `jobs` is the `-p` of each go command, and the `CARGO_BUILD_JOBS` of each cargo command, an integer up to <!-- docgen:const pkg=internal/cli name=maxJobs -->`1024`<!-- /docgen:const -->. 0 adds no `-p`. At most <!-- docgen:const pkg=internal/gen name=maxCommands -->`8`<!-- /docgen:const --> go commands run at once for any value. Use it to limit a small CI runner.
 - `tags` holds letters, digits, `_` and `.`, separated by commas. A `-tags` in `GOFLAGS` also applies.
 - `features` is a list of Cargo features, separated by commas or white space, for each cargo command of a Rust marker. An entry is a feature, which applies to each crate that has it, or `crate/feature`, which applies to one crate. An unknown crate or feature is an error that lists the choices. `all-features` and `no-default-features` are `true` or `false`. A Rust marker can replace each of them with `features=`, `allfeatures=` or `nodefaultfeatures=`. See [Cargo features](markers.md#cargo-features).
+- `repos` names the other repositories that markers with `repo=` read, each with `url`, and `ref` or `branch`, and optionally `module` and `web`. It is a setting of the file only. See [Remote repositories](markers.md#remote-repositories) and [Quote another repository](../guides/remote-repos.md).
+- `offline` is `true` or `false`, and the default is `false`. With `true`, the repositories of `repos` come from the cache alone. `DOCGEN_OFFLINE=1` and the `-offline` flag set it too.
 - `print` is the `print=` of each marker with no `print=`: `go`, `raw` or `config`. With `raw`, these markers run no code. For each value, see [`docgen:const`](markers.md#docgenconst).
 - `depth` is at most <!-- docgen:const pkg=internal/cli name=maxDepth -->`8`<!-- /docgen:const -->.
 - An unknown key is an error.
@@ -47,6 +49,23 @@ jobs: 4
 features: serde,core-a/strict
 vars:
   version: v1.2.3
+```
+
+Pages that quote another repository, with a tag, a branch and a second entry for a Cargo workspace:
+
+```yaml
+repos:
+  upstream:
+    url: https://github.com/example/upstream
+    ref: v1.2.3
+  upstream-tip:
+    url: https://github.com/example/upstream
+    branch: main
+  upstream-rust:
+    url: https://github.com/example/upstream
+    ref: v1.2.3
+    module: crates
+offline: false
 ```
 
 ## Order of precedence

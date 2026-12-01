@@ -19,6 +19,10 @@ The markers are HTML comments, so they do not show when the page renders. The re
 
 Both compute the same marker bodies, so after `update` no marker is stale. `check` also reports what no marker uses and each broken link, and `update` does not.
 
+## Other repositories
+
+A marker with `repo=` reads another repository at one commit, which docgen fetches with git and keeps in the cache. A `docgen:include` marker puts a page or a section of a page, of this repository or of another, in your page. See [Quote another repository](../guides/remote-repos.md) and [Include a page](../guides/include.md).
+
 ## Facts come from the code
 
 Facts come from the code and from the tests, and not from doc text:

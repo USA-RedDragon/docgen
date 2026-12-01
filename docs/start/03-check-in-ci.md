@@ -116,6 +116,17 @@ jobs:
 - The token of a pull request from a fork cannot write. Then the log shows a warning, and the step does not fail for that reason alone.
 - The exit code of docgen stays the exit code of the step. The comment uses `gh api`, which is on GitHub-hosted runners.
 
+## Read another repository
+
+A marker with `repo=` fetches another repository with `git`, which is on GitHub runners. A public repository needs nothing. `actions/checkout` gives access to your repository only, so for a private one, set a git credential before docgen runs:
+
+```yaml
+- name: Let git read the other repository
+  run: git config --global url."https://x-access-token:${{ secrets.DOCS_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
+```
+
+Use a fine-grained token with `contents: read` on that repository. An SSH deploy key loaded with `webfactory/ssh-agent` works too. Never put a token in `.docgen.yaml`. Pin a tag or a SHA in `ref`, so that a push to the other repository does not fail your check. See [Quote another repository](../guides/remote-repos.md#read-a-private-repository).
+
 ## Use go run instead
 
 Here is the step of the [docs workflow](../../.github/workflows/docs.yaml):

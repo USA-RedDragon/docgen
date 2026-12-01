@@ -37,7 +37,11 @@ Flags:
 ```
 <!-- /docgen:usage -->
 
-A flag goes before the directory. The flags `-module`, `-tags`, `-jobs`, `-features`, `-all-features` and `-no-default-features` override the settings of the same name, and the directory overrides `docs`. For the repository root, see [The file](configuration.md#the-file). For the scan, see [Choose what to scan](configuration.md#choose-what-to-scan).
+A flag goes before the directory. The flags `-module`, `-tags`, `-jobs`, `-features`, `-all-features`, `-no-default-features` and `-offline` override the settings of the same name, and the directory overrides `docs`. For the repository root, see [The file](configuration.md#the-file). For the scan, see [Choose what to scan](configuration.md#choose-what-to-scan).
+
+## Work offline
+
+`-offline`, `DOCGEN_OFFLINE=1` or `offline: true` makes a marker with `repo=` read the cache alone. A tag or a SHA that is not in the cache is an error, and a branch is the tip of the last run with the network. See [Work offline](../guides/remote-repos.md#work-offline).
 
 ## See a diff
 
@@ -62,7 +66,7 @@ A region mark with no pair, and a name twice in one file, are errors with path a
 | Code | Meaning |
 |---|---|
 | 0 | The run finished. With `check`, nothing is stale, unused or broken. |
-| 1 | With `check`, a marker is stale, a region, diagram or variable is unused, or a link is broken. With either command, a marker has an error, a test, Example, doctest or cargo build that it uses failed, a setting has a value that is not valid, or a setting holds a directory or file that does not exist. An interrupt or a SIGTERM also stops the run with exit 1 and writes nothing. |
+| 1 | With `check`, a marker is stale, a region, diagram, variable or `repos` entry is unused, or a link is broken, also a URL at the commit of a `repos` entry. With either command, a marker has an error, a test, Example, doctest or cargo build that it uses failed, a setting has a value that is not valid, or a setting holds a directory or file that does not exist. An interrupt or a SIGTERM also stops the run with exit 1 and writes nothing. |
 | 2 | The command line is not valid: no command, an unknown command, an unknown flag, a flag value that does not parse, or an extra argument. |
 
 - `update` writes nothing when a marker fails.

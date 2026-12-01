@@ -23,6 +23,8 @@ The pages of the docs site, in reading order, by section. The site navigation co
   - [Use variables](guides/variables.md)
   - [Write text with variables](guides/text.md)
   - [Run docgen on docgen](guides/sample.md)
+  - [Quote another repository](guides/remote-repos.md)
+  - [Include a page](guides/include.md)
   - [Use a module in a subdirectory](guides/module-in-subdirectory.md)
   - [Use pre-commit](guides/pre-commit.md)
 - Concepts
