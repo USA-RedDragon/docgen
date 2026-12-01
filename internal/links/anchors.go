@@ -3,6 +3,7 @@ package links
 import (
 	"html"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,21 +26,9 @@ var (
 func Anchors(text string) map[string]bool {
 	text = strings.TrimPrefix(text, byteOrderMark)
 	pg := parseBlocks(text)
-	heads := pg.headings
-	for _, m := range htmlHeading.FindAllSubmatchIndex(pg.masked, -1) {
-		heads = append(heads, heading{m[0], strings.TrimSpace(text[m[2]:m[3]])})
-	}
-	sort.Slice(heads, func(i, j int) bool { return heads[i].at < heads[j].at })
 	out := map[string]bool{}
-	counts := map[string]int{}
-	for _, h := range heads {
-		base := slug(h.text)
-		id := base
-		for out[id] {
-			counts[base]++
-			id = base + "-" + strconv.Itoa(counts[base])
-		}
-		out[id] = true
+	for _, h := range headingIDs(text, pg) {
+		out[h.ID] = true
 	}
 	for _, re := range []*regexp.Regexp{idAttr, nameAttr} {
 		for _, m := range re.FindAllSubmatch(pg.masked, -1) {
@@ -134,4 +123,66 @@ func slug(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// A Heading is a Markdown heading of a page. Start is the offset of its first
+// line after the prefixes of its containers, and End the offset of the end of
+// its last line. Text is its Markdown text, Level its level from 1 to 6, and ID
+// its anchor by the rules of GitHub. Setext is true for a heading underlined
+// with = or -.
+type Heading struct {
+	Start  int
+	End    int
+	Line   int
+	Level  int
+	Text   string
+	ID     string
+	Setext bool
+}
+
+// Plain returns the text of h as it renders, with no inline syntax.
+func (h Heading) Plain() string {
+	return strings.TrimSpace(rendered(comment.ReplaceAllString(h.Text, "")))
+}
+
+// Headings returns the Markdown headings of a page with LF line endings, in page
+// order. The IDs count the HTML headings too, as Anchors does.
+func Headings(text string) []Heading {
+	trimmed := strings.TrimPrefix(text, byteOrderMark)
+	shift := len(text) - len(trimmed)
+	var out []Heading
+	for _, h := range headingIDs(trimmed, parseBlocks(trimmed)) {
+		if h.Level == 0 {
+			continue
+		}
+		h.Start += shift
+		h.End += shift
+		h.Line = strings.Count(text[:h.Start], "\n") + 1
+		out = append(out, h)
+	}
+	return out
+}
+
+// headingIDs returns the headings of the page pg with the text text, HTML
+// headings included with level 0, in page order with their IDs.
+func headingIDs(text string, pg *blocks) []Heading {
+	heads := slices.Clone(pg.headings)
+	for _, m := range htmlHeading.FindAllSubmatchIndex(pg.masked, -1) {
+		heads = append(heads, heading{at: m[0], text: strings.TrimSpace(text[m[2]:m[3]]), end: m[1]})
+	}
+	sort.SliceStable(heads, func(i, j int) bool { return heads[i].at < heads[j].at })
+	seen := map[string]bool{}
+	counts := map[string]int{}
+	out := make([]Heading, 0, len(heads))
+	for _, h := range heads {
+		base := slug(h.text)
+		id := base
+		for seen[id] {
+			counts[base]++
+			id = base + "-" + strconv.Itoa(counts[base])
+		}
+		seen[id] = true
+		out = append(out, Heading{Start: h.at, End: h.end, Level: h.level, Text: h.text, ID: id, Setext: h.setext})
+	}
+	return out
 }

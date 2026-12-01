@@ -13,11 +13,16 @@ import (
 
 // A Link is an inline link or image, or a link reference definition. Line is the
 // line of its target. Target is the destination with its escapes resolved. For a
-// reference with no definition, Undefined is true and Target is "[label]".
+// reference with no definition, Undefined is true and Target is "[label]". Start
+// and End are the offsets of the destination as written in the page, and Image
+// is true for an inline image.
 type Link struct {
 	Line      int
 	Target    string
 	Undefined bool
+	Start     int
+	End       int
+	Image     bool
 }
 
 var (
@@ -73,7 +78,21 @@ func destination(s string) string {
 // kind: code is text, and the bodies of markers are part of the page. HTML blocks
 // hold no link.
 func Scan(text string) []Link {
-	pg := parseBlocks(strings.TrimPrefix(text, byteOrderMark))
+	trimmed := strings.TrimPrefix(text, byteOrderMark)
+	links := scan(trimmed)
+	if shift := len(text) - len(trimmed); shift > 0 {
+		for i := range links {
+			if !links[i].Undefined {
+				links[i].Start += shift
+				links[i].End += shift
+			}
+		}
+	}
+	return links
+}
+
+func scan(text string) []Link {
+	pg := parseBlocks(text)
 	var out []Link
 	labels := make(map[string]*definition, len(pg.defs))
 	for i := range pg.defs {
@@ -184,7 +203,7 @@ func (s *linkScan) after(o opener, i int) (bool, int, bool) {
 	text := string(b[o.at+1 : i])
 	if at < len(b) && b[at] == '(' {
 		if dest, pos, end, ok := parseTarget(b, at+1); ok {
-			s.out = append(s.out, Link{Line: lineOf(b, pos), Target: destination(dest)})
+			s.out = append(s.out, Link{Line: lineOf(b, pos), Target: destination(dest), Start: pos, End: pos + len(dest), Image: o.image})
 			return true, end, true
 		}
 	}

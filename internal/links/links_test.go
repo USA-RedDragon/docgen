@@ -113,9 +113,39 @@ func TestScan(t *testing.T) {
 func TestScanLines(t *testing.T) {
 	t.Parallel()
 	got := Scan("# T\n\n[a](b.md)\n\n[c][d]\n\n[d]: e.md\n\n[f\ng](h.md)\n")
-	want := []Link{{Line: 7, Target: "e.md"}, {Line: 3, Target: "b.md"}, {Line: 10, Target: "h.md"}}
+	want := []Link{{Line: 7, Target: "e.md", Start: 29, End: 33}, {Line: 3, Target: "b.md", Start: 9, End: 13}, {Line: 10, Target: "h.md", Start: 41, End: 45}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Scan = %+v, want %+v", got, want)
+	}
+}
+
+func TestScanOffsets(t *testing.T) {
+	t.Parallel()
+	text := "\ufeff> ![i](<a b.png> \"t\")\n>\n> [r]:  c%20d.md\n\n[x][r]\n"
+	for _, l := range Scan(text) {
+		if got := text[l.Start:l.End]; got != map[string]string{"a b.png": "<a b.png>", "c%20d.md": "c%20d.md"}[l.Target] {
+			t.Errorf("%+v: destination %q", l, got)
+		}
+		if l.Image != (l.Target == "a b.png") {
+			t.Errorf("%+v: Image %v", l, l.Image)
+		}
+	}
+}
+
+func TestHeadings(t *testing.T) {
+	t.Parallel()
+	text := "# A\n\n<h2>A</h2>\n\nB _b_\n---\n\n```\n# no\n```\n\n> ### A ###\n"
+	got := Headings(text)
+	want := []Heading{
+		{Start: 0, End: 3, Line: 1, Level: 1, Text: "A", ID: "a"},
+		{Start: 17, End: 26, Line: 5, Level: 2, Text: "B _b_", ID: "b-b", Setext: true},
+		{Start: 44, End: 53, Line: 12, Level: 3, Text: "A", ID: "a-2"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Headings = %+v, want %+v", got, want)
+	}
+	if p := got[1].Plain(); p != "B b" {
+		t.Errorf("Plain = %q", p)
 	}
 }
 
@@ -162,7 +192,7 @@ func TestDefinitionInAListItemAlone(t *testing.T) {
 func TestDefinitionTargetLine(t *testing.T) {
 	t.Parallel()
 	got := Scan("[x][a]\n\n[a]:\n    ok.md\n")
-	want := []Link{{Line: 4, Target: "ok.md"}}
+	want := []Link{{Line: 4, Target: "ok.md", Start: 17, End: 22}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Scan = %+v, want %+v", got, want)
 	}
@@ -171,7 +201,7 @@ func TestDefinitionTargetLine(t *testing.T) {
 func TestByteOrderMarkDefinition(t *testing.T) {
 	t.Parallel()
 	got := Scan("\ufeff[a]: ok.md\n\n[x][a]\n")
-	want := []Link{{Line: 1, Target: "ok.md"}}
+	want := []Link{{Line: 1, Target: "ok.md", Start: 8, End: 13}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Scan = %+v, want %+v", got, want)
 	}

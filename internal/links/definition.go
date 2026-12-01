@@ -9,9 +9,10 @@ import "strings"
 type definition struct {
 	label  string
 	link   Link
-	at     int
-	end    int
-	inList bool
+	at      int
+	destEnd int
+	end     int
+	inList  bool
 }
 
 // parseDefinition reads the definition at the start of s, the lines of a paragraph
@@ -34,7 +35,7 @@ func parseDefinition(s string) (definition, bool) {
 	if !ok {
 		return definition{}, false
 	}
-	return definition{label: s[i+1 : last], link: Link{Target: destination(s[at:end])}, at: at, end: stop}, true
+	return definition{label: s[i+1 : last], link: Link{Target: destination(s[at:end])}, at: at, destEnd: end, end: stop}, true
 }
 
 // labelEnd returns the offset of the ] that ends the label from offset i of b, or

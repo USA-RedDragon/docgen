@@ -12,10 +12,15 @@ var (
 	breakLine  = regexp.MustCompile(`^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$`)
 )
 
-// A heading is a heading of a page: its offset and its Markdown text.
+// A heading is a heading of a page: its offset and its Markdown text, the
+// offset of the end of its last line, and its level. level is 0 for an HTML
+// heading, and setext is true for a heading underlined with = or -.
 type heading struct {
-	at   int
-	text string
+	at     int
+	text   string
+	end    int
+	level  int
+	setext bool
 }
 
 // A container is an open block quote or list item. width is the indent of the
@@ -168,7 +173,7 @@ func (r *blockReader) leave(matched int) {
 
 // content reads the line at start, which has text, after its open containers.
 func (r *blockReader) content(num, start, end, pos, matched int) {
-	if matched == len(r.stack) && len(r.para) > 0 && setextLine.Match(r.masked[start+pos:end]) && r.setext() {
+	if matched == len(r.stack) && len(r.para) > 0 && setextLine.Match(r.masked[start+pos:end]) && r.setext(end, setextLevel(r.masked[start+pos:end])) {
 		return
 	}
 	pos, matched = r.open(start, end, pos, matched)
@@ -274,13 +279,24 @@ func (r *blockReader) atx(rest string, masked []byte, at, matched int) bool {
 		return false
 	}
 	r.leave(matched)
-	r.headings = append(r.headings, heading{at, m[1]})
+	hashes := strings.TrimLeft(rest, " ")
+	level := len(hashes) - len(strings.TrimLeft(hashes, "#"))
+	r.headings = append(r.headings, heading{at: at, text: m[1], end: at + len(rest), level: level})
 	return true
 }
 
-// setext makes the open paragraph a heading, with no definition at its start. It
-// reports false when no text stays, or the text is a table.
-func (r *blockReader) setext() bool {
+// setextLevel returns the level of the heading of the underline line.
+func setextLevel(line []byte) int {
+	if bytes.Contains(line, []byte("=")) {
+		return 1
+	}
+	return 2
+}
+
+// setext makes the open paragraph a heading of level, with no definition at its
+// start, and with its underline line ending at end. It reports false when no
+// text stays, or the text is a table.
+func (r *blockReader) setext(end, level int) bool {
 	r.readDefinitions()
 	if len(r.para) == 0 {
 		return false
@@ -293,7 +309,7 @@ func (r *blockReader) setext() bool {
 	for _, l := range r.para {
 		parts = append(parts, strings.TrimSpace(r.text[l.text:l.end]))
 	}
-	r.headings = append(r.headings, heading{r.para[0].text, strings.Join(parts, "\n")})
+	r.headings = append(r.headings, heading{at: r.para[0].text, text: strings.Join(parts, "\n"), end: end, level: level, setext: true})
 	r.para = nil
 	return true
 }
@@ -330,7 +346,11 @@ func (r *blockReader) readDefinitions() {
 			return
 		}
 		lines := strings.Count(s[:d.end], "\n") + 1
-		d.link.Line = r.para[strings.Count(s[:d.at], "\n")].num
+		first := r.para[strings.Count(s[:d.at], "\n")]
+		d.link.Line = first.num
+		lineStart := strings.LastIndexByte(s[:d.at], '\n') + 1
+		d.link.Start = first.text + d.at - lineStart
+		d.link.End = d.link.Start + d.destEnd - d.at
 		d.inList = r.inList()
 		r.defs = append(r.defs, d)
 		for _, l := range r.para[:lines] {
