@@ -22,12 +22,12 @@ Each box is the output of a [`docgen:docgen`](#docgendocgen) marker over a page 
 <!-- docgen:doc pkg=. section="docgen:output" -->
 The output of a program, a command or an Example, or the checked code of a Rust doctest.
 
-	docgen:output cmd=<dir>
-	docgen:output exec="<command>"
-	docgen:output test=<pkg>.<ExampleName>
-	docgen:output crate=<package> example=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
-	docgen:output crate=<package> bin=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
-	docgen:output crate=<package> doctest=<path::item> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:output cmd=<dir> [repo=<name>]
+	docgen:output exec="<command>" [repo=<name>]
+	docgen:output test=<pkg>.<ExampleName> [repo=<name>]
+	docgen:output crate=<package> example=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+	docgen:output crate=<package> bin=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+	docgen:output crate=<package> doctest=<path::item> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 The arguments:
 
@@ -43,6 +43,8 @@ A marker with `crate=` is for Rust (see Rust crates). A marker with `crate=` and
   - `bin=` is the same for a binary target of the package, built with `cargo build --locked --bin`.
   - `args=` goes with `example=` or `bin=` and holds the arguments of the program, split on white space. A part in double quotes is one argument, also with spaces. `args=` with `doctest=` is an error.
   - `doctest=` is the code of the doctests in the doc comment of an item, as one Rust code block for each doctest, in the order of the file. Give the path of the item in the crate as rustdoc names it, such as `double`, `shapes::area` or `Counter::next`, with no leading `crate::`. A crate name or `crate` alone is the doc comment of the crate itself. rustdoc hides the lines that start with `# ` and a line that is only `#`, and the code block has none of them, and `##` shows as `#`. Rust has no output to compare, so the page shows code and not output. The markers of one crate run in one `cargo test --locked --doc`, and update and check fail when a doctest fails to compile or fails when it runs, so a page cannot show a broken example. A doctest with `no_run` only compiles, and one with `compile_fail` must not compile. A doctest with `ignore` is an error, as nothing checks it. An item with no doctest is an error that lists the items that have one, and so is a crate with no library. The code is read from `///`, `//!` and `/** */` comments; a doc comment from a `#[doc]` attribute or a macro is an error.
+
+With `repo=`, the marker runs in the checkout of that entry of the `repos` setting (see Remote repositories): `cmd=` is a directory of that repository, `exec=` runs in its root, `test=` names a package of its module and `crate=` a package of its Cargo workspace. A command must not write to the checkout, which later runs share.
 <!-- /docgen:doc -->
 
 #### The output of an Example, with `test=`
@@ -231,15 +233,80 @@ assert_eq!(run_c::shapes::area(5, 5), 25);
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### The output of a program, a command or an Example of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/hello/main.go symbol=main -->
+```go
+func main() {
+	fmt.Println("hello from the fixture")
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/example_test.go symbol=ExampleLamp -->
+```go
+func ExampleLamp() {
+	l, _ := machine.NewLamp(machine.Config{})
+	_ = l.Start(0)
+	fmt.Println(l.State() == machine.LampOn)
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-output.md -->
+#### Before
+
+```
+<!-- docgen:output repo=upstream cmd=v2/examples/hello -->
+<!-- /docgen:output -->
+
+<!-- docgen:output repo=upstream exec="head -n 1 v2/go.mod" -->
+<!-- /docgen:output -->
+
+<!-- docgen:output repo=upstream test=machine.ExampleLamp -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output repo=upstream cmd=v2/examples/hello -->
+```text
+hello from the fixture
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output repo=upstream exec="head -n 1 v2/go.mod" -->
+```text
+module github.com/USA-RedDragon/docgen/v2
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output repo=upstream test=machine.ExampleLamp -->
+```text
+true
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:code
 
 <!-- docgen:doc pkg=. section="docgen:code" -->
 An excerpt of a file of the repository.
 
-	docgen:code file=<repo path> symbol=<Name>
-	docgen:code file=<repo path> region=<name>
-	docgen:code file=<repo path> lines=<a>-<b>
-	docgen:code file=<repo path>
+	docgen:code file=<repo path> symbol=<Name> [repo=<name>]
+	docgen:code file=<repo path> region=<name> [repo=<name>]
+	docgen:code file=<repo path> lines=<a>-<b> [repo=<name>]
+	docgen:code file=<repo path> [repo=<name>]
 
 The arguments:
 
@@ -256,6 +323,8 @@ The arguments:
 An excerpt with no text is an error.
 
 On a scanned page, the excerpt is the text that update writes to that page. An excerpt of the page of its own marker is an error, and so are excerpts that do not settle in 8 passes.
+
+With `repo=`, `file=` is a path of the repository of that entry of the `repos` setting, at its ref, and each form above works the same (see Remote repositories). check reports the unused regions of this repository only.
 <!-- /docgen:doc -->
 
 #### A Go declaration, with `symbol=`
@@ -841,12 +910,142 @@ impl std::fmt::Display for Port<u8> {
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A symbol, a region, a line range and a TOML table of a file of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/scripts/build.sh raw=true -->
+```sh
+#!/bin/sh
+set -eu
+# docgen:region setup
+go mod download
+go build ./...
+# docgen:end
+go test ./...
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/config/app.toml symbol=server -->
+```toml
+[server]
+port = 8080 # the default port
+hosts = [
+  "a.example",
+  "b.example",
+]
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-code.md -->
+#### Before
+
+```
+<!-- docgen:code repo=upstream file=v2/machine/machine.go symbol=Lamp.Start -->
+<!-- /docgen:code -->
+
+<!-- docgen:code repo=upstream file=scripts/build.sh region=setup -->
+<!-- /docgen:code -->
+
+<!-- docgen:code repo=upstream file=scripts/build.sh lines=1-2 -->
+<!-- /docgen:code -->
+
+<!-- docgen:code repo=upstream file=config/app.toml symbol=server -->
+<!-- /docgen:code -->
+```
+
+#### After
+
+````
+<!-- docgen:code repo=upstream file=v2/machine/machine.go symbol=Lamp.Start -->
+```go
+func (l *Lamp) Start(now time.Duration) error {
+	if l.state == LampOn {
+		return ErrBusy
+	}
+	if l.state == LampOff {
+		l.state, l.until = LampOn, now+l.wait
+	}
+	return nil
+}
+```
+<!-- /docgen:code -->
+
+<!-- docgen:code repo=upstream file=scripts/build.sh region=setup -->
+```sh
+go mod download
+go build ./...
+```
+<!-- /docgen:code -->
+
+<!-- docgen:code repo=upstream file=scripts/build.sh lines=1-2 -->
+```sh
+#!/bin/sh
+set -eu
+```
+<!-- /docgen:code -->
+
+<!-- docgen:code repo=upstream file=config/app.toml symbol=server -->
+```toml
+[server]
+port = 8080 # the default port
+hosts = [
+  "a.example",
+  "b.example",
+]
+```
+<!-- /docgen:code -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A Rust item of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-rust -->
+```yaml
+upstream-rust:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: rust
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/src/limits.rs symbol=MAX_JOBS -->
+```rust
+pub const MAX_JOBS: usize = 8;
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-code-rust.md -->
+#### Before
+
+```
+<!-- docgen:code repo=upstream-rust file=rust/crates/core-a/src/limits.rs symbol=MAX_JOBS -->
+<!-- /docgen:code -->
+```
+
+#### After
+
+````
+<!-- docgen:code repo=upstream-rust file=rust/crates/core-a/src/limits.rs symbol=MAX_JOBS -->
+```rust
+pub const MAX_JOBS: usize = 8;
+```
+<!-- /docgen:code -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:config
 
 <!-- docgen:doc pkg=. section="docgen:config" -->
 A table of the fields of a struct type, with the columns Field, Type, Default and Description.
 
-	docgen:config pkg=<path> type=<Config> [print=<go|raw|config|name|verb>]
+	docgen:config pkg=<path> type=<Config> [print=<go|raw|config|name|verb>] [repo=<name>]
 
 `type=` is a struct type of the package, exported or not. It can also be an alias or a defined type of a struct type, or of an instance of a generic struct type, such as `type Small = Gen[int]`.
 
@@ -929,7 +1128,7 @@ These are errors:
 
 For a Rust crate, `crate=` takes the place of `pkg=`, and `type=` is a struct from the crate root (see Rust crates):
 
-	docgen:config crate=<package> type=<path> [print=<display|debug|raw|name|spec>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:config crate=<package> type=<path> [print=<display|debug|raw|name|spec>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 The table has the columns Field, Type, Default and Description, as in Go. The struct has named fields and no generics, and it can be private. A struct is the only kind of `type=`: an alias, an enum, a tuple struct, a unit struct and a generic struct are errors.
 
@@ -981,6 +1180,8 @@ These are errors of the Rust form:
   - A default that panics.
   - A struct in a module with a `#[cfg]` that is false in the test build.
   - `print=name` when two consts of the type of a field have its value.
+
+With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo workspace of that entry of the `repos` setting (see Remote repositories).
 <!-- /docgen:doc -->
 
 #### Defaults as Go prints them
@@ -1469,16 +1670,61 @@ type Range struct {
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A config table of a struct of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=Config -->
+```go
+type Config struct {
+	// Wait is how long the Lamp stays on. 0 means DefaultWait.
+	Wait time.Duration
+	// Tries is the number of blinks. 0 means 1, and it is at most MaxTries.
+	Tries int
+	// Name is a label.
+	Name string
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-config.md -->
+#### Before
+
+```
+<!-- docgen:config repo=upstream pkg=machine type=Config -->
+<!-- /docgen:config -->
+```
+
+#### After
+
+```
+<!-- docgen:config repo=upstream pkg=machine type=Config -->
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `Wait` | `time.Duration` | `DefaultWait` (250ms) | Wait is how long the Lamp stays on. 0 means DefaultWait. |
+| `Tries` | `int` | `1` | Tries is the number of blinks. 0 means 1, and it is at most MaxTries. |
+| `Name` | `string` | zero value | Name is a label. |
+<!-- /docgen:config -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:configulator
 
 <!-- docgen:doc pkg=. section="docgen:configulator" -->
 The reference table of a config type of [configulator](https://github.com/USA-RedDragon/configulator): each key, with its type, default, environment variable, flag and description.
 
-	docgen:configulator pkg=<path> type=<Config> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>]
+	docgen:configulator pkg=<path> type=<Config> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>] [repo=<name>]
 
 For a Rust crate, `type=` is a struct with `#[derive(Config)]` of [configulator-rs](https://github.com/USA-RedDragon/configulator-rs):
 
-	docgen:configulator crate=<package> type=<path> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:configulator crate=<package> type=<path> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 The table is the one that `configulator --markdown` of configulator-cli prints, with no heading. docgen gets it from the markdown function of configulator-rs, on the fields that the derive of the type reports, in the value test of the crate (see Rust crates). So the table comes from the configulator-rs version of `Cargo.lock`. `env=`, `envsep=` and `flagsep=` are the `--env-prefix`, `--env-separator` and `--flag-separator` of configulator-cli, with the same defaults: no prefix, `_` and `.`. A `#[configulator(crate = "path")]` on the struct names a renamed crate.
 
@@ -1487,6 +1733,8 @@ These are errors of the Rust form:
   - `type=` that names no item, or an item that is not a struct.
   - A struct with no `#[derive(Config)]`.
   - A crate that does not build in test mode, with the message of rustc. The test calls a hidden markdown function of configulator-rs, which versions 0.3.1 to 0.5.0 have.
+
+With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo workspace of that entry of the `repos` setting (see Remote repositories). A Go marker runs the configulator of the `go.mod` of that module.
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -1526,12 +1774,52 @@ type Server struct {
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A configulator table of another repository, with `repo=` and an entry with `module:`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-settings -->
+```yaml
+upstream-settings:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: settings
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/settings/config.go symbol=Config -->
+```go
+type Config struct {
+	Name   string `name:"name" default:"lamp" description:"name of the program"`
+	Server Server `name:"server"`
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-configulator.md -->
+#### Before
+
+```
+<!-- docgen:configulator repo=upstream-settings pkg=. type=Config env=APP_ -->
+<!-- /docgen:configulator -->
+```
+
+#### After
+
+```
+<!-- docgen:configulator repo=upstream-settings pkg=. type=Config env=APP_ -->
+| Key           | Type    | Default | Environment       | Flag            | Description         |
+|---------------|---------|---------|-------------------|-----------------|---------------------|
+| `name`        | string  | `lamp`  | `APP_NAME`        | `--name`        | name of the program |
+| `server.port` | integer | `8080`  | `APP_SERVER_PORT` | `--server.port` | port of the server  |
+<!-- /docgen:configulator -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:const
 
 <!-- docgen:doc pkg=. section="docgen:const" -->
 The value of a constant, or of a package-level var with a constant initial value, exported or not. It goes inline in a sentence.
 
-	docgen:const pkg=<path> name=<Name> [print=<go|raw|config|name|verb>] [code=false]
+	docgen:const pkg=<path> name=<Name> [print=<go|raw|config|name|verb>] [code=false] [repo=<name>]
 
 `print=` sets how the value prints:
 
@@ -1547,7 +1835,7 @@ With `code=false`, the value has no backticks: 250ms in place of `250ms`. Any ot
 
 For a Rust crate, `crate=` takes the place of `pkg=`, and `name=` is a path from the crate root (see Rust crates):
 
-	docgen:const crate=<package> name=<path> [print=<display|debug|raw|name|spec>] [code=false] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:const crate=<package> name=<path> [print=<display|debug|raw|name|spec>] [code=false] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 `name=` is a `const`, a `static` that is not `mut`, or an associated const of an inherent impl, such as `limits::Port::HTTP`. Private items work too. The value comes from the value test of the crate, other than with `print=raw`:
 
@@ -1568,7 +1856,7 @@ The `print` setting applies to a Rust marker with no `print=` when it is `raw`, 
 
 For a C file, `file=` takes the place of `pkg=`, and `name=` is an object-like `#define`:
 
-	docgen:const file=<path> name=<DEFINE> [print=value] [code=false]
+	docgen:const file=<path> name=<DEFINE> [print=value] [code=false] [repo=<name>]
 
 `file=` is a `.c` or `.h` file, relative to the repository root and inside it, as for `docgen:code`. The value is the replacement list of the `#define` as the source writes it, and docgen never evaluates it: `#define X (1 << 3)` is `(1 << 3)`. Whitespace around the text is gone, each backslash and line ending of a continuation is one space, and comments are gone, so `#define PORT 4001 /* default */` is `4001`. The text of a string or character literal stays as it is. The `#define` is found as `docgen:code symbol=` finds it. The value is a code span, or with `code=false` the text with no backticks. It needs no cargo and no Go toolchain, so it works with none.
 
@@ -1580,6 +1868,8 @@ For a C file, `file=` takes the place of `pkg=`, and `name=` is an object-like `
   - A `name=` that is not an identifier, or that no `#define` has. The error lists the names of the `#define`s of the file.
   - A name with more than one `#define`, such as one in each branch of an `#ifdef`. The error lists the lines.
   - A function-like macro, such as `#define F(x) ...`, and a `#define` with no replacement text, such as `#define FLAG`.
+
+With `repo=`, `pkg=`, `crate=` and the C `file=` read the repository of that entry of the `repos` setting, at its ref (see Remote repositories).
 <!-- /docgen:doc -->
 
 #### A value as Go prints it
@@ -1675,16 +1965,69 @@ The default wait is <!-- docgen:const pkg=machine name=DefaultWait code=false --
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A Go, a C and a Rust constant of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-rust -->
+```yaml
+upstream-rust:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: rust
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=DefaultWait -->
+```go
+const DefaultWait = 250 * time.Millisecond
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/native/limits.h symbol=LAMP_PORT -->
+```c
+#define LAMP_PORT 4001
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/src/limits.rs symbol=MAX_JOBS -->
+```rust
+pub const MAX_JOBS: usize = 8;
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-const.md -->
+#### Before
+
+```
+- Go: <!-- docgen:const repo=upstream pkg=machine name=DefaultWait --><!-- /docgen:const -->
+- C: <!-- docgen:const repo=upstream file=native/limits.h name=LAMP_PORT --><!-- /docgen:const -->
+- Rust: <!-- docgen:const repo=upstream-rust crate=core-a name=limits::MAX_JOBS --><!-- /docgen:const -->
+```
+
+#### After
+
+```
+- Go: <!-- docgen:const repo=upstream pkg=machine name=DefaultWait -->`250ms`<!-- /docgen:const -->
+- C: <!-- docgen:const repo=upstream file=native/limits.h name=LAMP_PORT -->`4001`<!-- /docgen:const -->
+- Rust: <!-- docgen:const repo=upstream-rust crate=core-a name=limits::MAX_JOBS -->`8`<!-- /docgen:const -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:errors
 
 <!-- docgen:doc pkg=. section="docgen:errors" -->
 A table of the errors named in the doc comments of the constructors and methods of a type. Names resolve in the package, the module packages that it imports and the root package of the module. Consts and vars of any error type count.
 
-	docgen:errors pkg=<path> type=<Type>
+	docgen:errors pkg=<path> type=<Type> [repo=<name>]
 
 For a Rust crate, `type=` is an enum or a struct that derives `Error` of [thiserror](https://docs.rs/thiserror):
 
-	docgen:errors crate=<package> type=<path>
+	docgen:errors crate=<package> type=<path> [repo=<name>]
 
 The table has a row for each variant of the enum, or one row for the struct. The columns are the error, Returned by, its `#[error(...)]` message as the source writes it, its source and the first sentence of its doc. The message of `#[error(transparent)]` is the message of its one field. The source is a field with `#[from]` (marked "with From"), `#[source]`, or the name `source`. Unlike the Go table, the rows come from the type and not from doc comments. The error links to docs.rs when the crate does (see Rust links).
 
@@ -1700,6 +2043,8 @@ Naming the enum with no variant lists the function for no row. Only the crate of
   - `type=` that names no item, or an item that is not an enum or a struct.
   - A type with no `#[derive(Error)]` or `#[derive(thiserror::Error)]`.
   - An enum with no variants.
+
+With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo workspace of that entry of the `repos` setting (see Remote repositories).
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -1796,12 +2141,69 @@ func (e *ConfigError) Error() string { return "bad " + e.Field }
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### The errors of a type of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=ErrBusy -->
+```go
+var (
+	// ErrBusy is returned by Start while the Lamp is on.
+	ErrBusy = errors.New("machine: busy")
+	// ErrOff is returned by Stop while the Lamp is off.
+	ErrOff = errors.New("machine: off")
+)
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=Lamp.Start raw=true -->
+```go
+// Start turns the Lamp on. It returns ErrBusy while the Lamp is on.
+func (l *Lamp) Start(now time.Duration) error {
+	if l.state == LampOn {
+		return ErrBusy
+	}
+	if l.state == LampOff {
+		l.state, l.until = LampOn, now+l.wait
+	}
+	return nil
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-errors.md -->
+#### Before
+
+```
+<!-- docgen:errors repo=upstream pkg=machine type=Lamp -->
+<!-- /docgen:errors -->
+```
+
+#### After
+
+```
+<!-- docgen:errors repo=upstream pkg=machine type=Lamp -->
+| Error | Returned by | Meaning |
+|---|---|---|
+| [`docgen.ConfigError`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2#ConfigError) | `NewLamp` | ConfigError is the error of a constructor for a field with a value out of range. |
+| [`machine.ErrBusy`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#ErrBusy) | `Lamp.Start` | ErrBusy is returned by Start while the Lamp is on. |
+| [`machine.ErrOff`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#ErrOff) | `Lamp.Stop` | ErrOff is returned by Stop while the Lamp is off. |
+<!-- /docgen:errors -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:states
 
 <!-- docgen:doc pkg=. section="docgen:states" -->
 The states and the transitions of a state machine, and an SVG diagram of them.
 
-	docgen:states pkg=<path> type=<Type> [run=<regexp>] [diagram=<path>]
+	docgen:states pkg=<path> type=<Type> [run=<regexp>] [diagram=<path>] [repo=<name>]
 
 The diagram goes in `states/<pkg>-<type>.svg` next to the page. `diagram=` gives another path, relative to the page, which must end in `.svg` and must not be a scanned page. Two machines with one diagram file are an error. `type=` can be an alias of a type of the package.
 
@@ -1809,7 +2211,7 @@ Value receiver methods, promoted methods and methods with no receiver name are n
 
 For a Rust crate:
 
-	docgen:states crate=<package> type=<path> [run=<filter>] [diagram=<path>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:states crate=<package> type=<path> [run=<filter>] [diagram=<path>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 `type=` is a path from the crate root (see Rust crates) to an enum or a struct with no generics. The state of the machine is the variant of an enum:
 
@@ -1844,6 +2246,8 @@ These are errors of the Rust form:
   - Tests that record no transition of a machine with no method under Not recorded.
 
 The Rust form differs from the Go form in these ways. The state is always the variant of an enum: Go reads a State method with an integer type, a state type that one method returns, or the result of methods that return a bool. A first state is a state that a constructor returns, where Go marks the state of a machine at the first call that the hook records on it. Rust has no `type=` for a state type, and the names of calls hold the variants of enum parameters.
+
+With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo workspace of that entry of the `repos` setting (see Remote repositories). The tests run on a copy, and the diagram goes next to the page of the marker, in this repository, as with no `repo=`.
 <!-- /docgen:doc -->
 
 #### A state machine
@@ -2038,18 +2442,85 @@ Transitions seen in tests:
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A state machine of another repository, with `repo=`
+
+The tests run on a copy of the checkout, and the diagram goes next to the page of the marker.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=LampState -->
+```go
+type LampState uint8
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine_test.go symbol=TestLamp -->
+```go
+func TestLamp(t *testing.T) {
+	l, err := NewLamp(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = l.Start(0)
+	l.Tick(DefaultWait)
+	_ = l.Start(0)
+	_ = l.Stop()
+	l.Break()
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-states.md -->
+#### Before
+
+```
+<!-- docgen:states repo=upstream pkg=machine type=Lamp -->
+<!-- /docgen:states -->
+```
+
+#### After
+
+```
+<!-- docgen:states repo=upstream pkg=machine type=Lamp -->
+States of [`Lamp`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#Lamp), from [`Lamp.State`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#Lamp.State):
+
+| State | Meaning | Seen in tests |
+|---|---|---|
+| [`LampOff`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#LampOff) | LampOff gives no light. | yes, first state |
+| [`LampOn`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#LampOn) | LampOn gives light. | yes |
+| [`LampBroken`](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#LampBroken) | LampBroken never gives light again. | yes |
+
+Transitions seen in tests:
+
+| From | Method call | To |
+|---|---|---|
+| LampOff | `Start` | LampOn |
+| LampOff | `Break` | LampBroken |
+| LampOn | `Stop`, `Tick` | LampOff |
+
+![Transitions of Lamp](states/machine-lamp.svg)
+<!-- /docgen:states -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:doc
 
 <!-- docgen:doc pkg=. section="docgen:doc" -->
 A doc comment as Markdown: the package doc, or the doc of a type, func, method (`Type.Method`), const or var, or one `# heading` section of it.
 
-	docgen:doc pkg=<path> [name=<Name>] [section=<heading>]
+	docgen:doc pkg=<path> [name=<Name>] [section=<heading>] [repo=<name>]
 
 A `pkg=` that names a directory outside the module, such as a tool with a `go.mod` of its own, is the package doc of that directory. Its path is relative to the repository root. A name with no doc comment and a `section=` with no text are errors. Text in backticks in a doc comment is a code span.
 
 For a Rust crate:
 
-	docgen:doc crate=<package> [name=<path>] [section=<heading>]
+	docgen:doc crate=<package> [name=<path>] [section=<heading>] [repo=<name>]
 
 With no `name=`, it is the crate doc: the `//!` comments of the crate root. `name=` is an item or a module (see Rust crates). The doc of a module is the `///` above its `mod` line and then the `//!` at the top of its file. `#[doc = "..."]` and `#[doc = include_str!("file")]` count. On the page:
 
@@ -2060,6 +2531,8 @@ With no `name=`, it is the crate doc: the `//!` comments of the crate root. `nam
 `section=` is the text below the heading with that text, with no backticks, up to the next heading of the same or a higher level. A name with no doc, no such heading and a heading with no text are errors, as for Go.
 
 Go links the names of a doc comment to pkg.go.dev with no setting to turn that off, and Rust links to docs.rs the same way.
+
+With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo workspace of that entry of the `repos` setting (see Remote repositories).
 <!-- /docgen:doc -->
 
 #### The doc comment of one declaration, with `name=`
@@ -2160,14 +2633,59 @@ A Lamp blinks at these rates:
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### The doc comment of a declaration of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=Lamp.Start raw=true -->
+```go
+// Start turns the Lamp on. It returns ErrBusy while the Lamp is on.
+func (l *Lamp) Start(now time.Duration) error {
+	if l.state == LampOn {
+		return ErrBusy
+	}
+	if l.state == LampOff {
+		l.state, l.until = LampOn, now+l.wait
+	}
+	return nil
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-doc.md -->
+#### Before
+
+```
+<!-- docgen:doc repo=upstream pkg=machine name=Lamp.Start -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+<!-- docgen:doc repo=upstream pkg=machine name=Lamp.Start -->
+Start turns the Lamp on. It returns ErrBusy while the Lamp is on.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:gomod
 
 <!-- docgen:doc pkg=. section="docgen:gomod" -->
 A line of the `go.mod` of the module, or of the `go.mod` at `file=`. It goes inline in a sentence.
 
-	docgen:gomod field=<go|toolchain|module> [file=<repo path>] [code=false]
+	docgen:gomod field=<go|toolchain|module> [file=<repo path>] [code=false] [repo=<name>]
 
 With `code=false`, the value has no backticks, as for `docgen:const`.
+
+With `repo=`, the `go.mod` is the one of the module of that entry of the `repos` setting, and `file=` is a path of that repository (see Remote repositories).
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -2233,13 +2751,73 @@ This module needs Go <!-- docgen:gomod field=go code=false -->1.24.0<!-- /docgen
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### go.mod and Cargo.toml values of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-rust -->
+```yaml
+upstream-rust:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: rust
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/cmd/tool/go.mod -->
+```
+module example.com/tool
+
+go 1.24.0
+
+toolchain go1.24.1
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/Cargo.toml -->
+```toml
+[package]
+name = "core-a"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+configulator-rs = "=0.5.0"
+thiserror = "2"
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-gomod-cargo.md -->
+#### Before
+
+```
+- Module: <!-- docgen:gomod repo=upstream field=module --><!-- /docgen:gomod -->
+- Toolchain of the tool: <!-- docgen:gomod repo=upstream field=toolchain file=cmd/tool/go.mod --><!-- /docgen:gomod -->
+- Crate version: <!-- docgen:cargo repo=upstream-rust field=package.version crate=core-a --><!-- /docgen:cargo -->
+```
+
+#### After
+
+```
+- Module: <!-- docgen:gomod repo=upstream field=module -->`github.com/USA-RedDragon/docgen/v2`<!-- /docgen:gomod -->
+- Toolchain of the tool: <!-- docgen:gomod repo=upstream field=toolchain file=cmd/tool/go.mod -->`go1.24.1`<!-- /docgen:gomod -->
+- Crate version: <!-- docgen:cargo repo=upstream-rust field=package.version crate=core-a -->`0.1.0`<!-- /docgen:cargo -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:cargo
 
 <!-- docgen:doc pkg=. section="docgen:cargo" -->
 A value of a Cargo manifest of a Rust workspace, or the table of the features of a crate. A value goes inline in a sentence.
 
-	docgen:cargo field=<key> [crate=<package>] [file=<repo path>] [code=false]
-	docgen:cargo field=features crate=<package> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:cargo field=<key> [crate=<package>] [file=<repo path>] [code=false] [repo=<name>]
+	docgen:cargo field=features crate=<package> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 `field=` is a dotted key path in the TOML file, such as `package.rust-version`, `workspace.package.version` or `dependencies.clap.version`. The file is the `Cargo.toml` in the module directory, the `Cargo.toml` of the Cargo package that `crate=` names (see Rust crates), or the TOML file at `file=`, such as `rust-toolchain.toml` with `field=toolchain.channel`. `crate=` and `file=` together are an error. Only `crate=` runs cargo.
 
@@ -2251,6 +2829,8 @@ Workspace inheritance applies, with the `Cargo.toml` of the workspace as the sou
 The value is a string, number or boolean as it is, and an array of them is its items joined by a comma and a space. These are errors: a table, an array of tables or a date as the value, a file that is missing or is not valid TOML, a key that is not in the file (the error lists the keys that are there), a key below a value that is not a table, and an inherited value that `[workspace.package]` or `[workspace.dependencies]` does not have. With `code=false`, the value has no backticks, as for `docgen:const`.
 
 With `field=features`, the marker is a table of the features of the package, in name order, with the column Default for the ones that the `default` feature enables and the column Enables for the items of each, such as other features and `dep:` items. A package with no features is an error. `field=features` needs `crate=`, and has no `file=` and no `code=`. When the `features` settings or the `features=`, `allfeatures=` or `nodefaultfeatures=` of the marker set anything, the table has the column Enabled between Default and Enables, with `yes` for each feature that the cargo commands of the marker enable: the listed ones, the default feature unless `nodefaultfeatures=true`, every feature with `allfeatures=true`, and the features of the same package that each of those enables. See Rust crates for the arguments.
+
+With `repo=`, the manifests are the ones of the Cargo workspace of that entry of the `repos` setting, and `file=` is a path of that repository (see Remote repositories).
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -2302,12 +2882,57 @@ With `field=features`, the marker is a table of the features of the package, in 
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### A Cargo.toml value of another repository, with `repo=`
+
+The box of [`docgen:gomod`](#docgengomod) shows the same page, with a go.mod value next to it.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-rust -->
+```yaml
+upstream-rust:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: rust
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/Cargo.toml -->
+```toml
+[package]
+name = "core-a"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+configulator-rs = "=0.5.0"
+thiserror = "2"
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-gomod-cargo.md -->
+#### Before
+
+```
+- Module: <!-- docgen:gomod repo=upstream field=module --><!-- /docgen:gomod -->
+- Toolchain of the tool: <!-- docgen:gomod repo=upstream field=toolchain file=cmd/tool/go.mod --><!-- /docgen:gomod -->
+- Crate version: <!-- docgen:cargo repo=upstream-rust field=package.version crate=core-a --><!-- /docgen:cargo -->
+```
+
+#### After
+
+```
+- Module: <!-- docgen:gomod repo=upstream field=module -->`github.com/USA-RedDragon/docgen/v2`<!-- /docgen:gomod -->
+- Toolchain of the tool: <!-- docgen:gomod repo=upstream field=toolchain file=cmd/tool/go.mod -->`go1.24.1`<!-- /docgen:gomod -->
+- Crate version: <!-- docgen:cargo repo=upstream-rust field=package.version crate=core-a -->`0.1.0`<!-- /docgen:cargo -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:crates
 
 <!-- docgen:doc pkg=. section="docgen:crates" -->
 A table of the crates of a Cargo workspace.
 
-	docgen:crates [kind=<lib|proc-macro|bin>] [deps=<normal|dev|build|all>] [match=<glob>]
+	docgen:crates [kind=<lib|proc-macro|bin>] [deps=<normal|dev|build|all>] [match=<glob>] [repo=<name>]
 	              [columns=<metadata.key>[,<metadata.key>...]]
 
 Each row is a crate: its name, its path relative to the repository root, its kind (`lib`, `proc-macro` or `bin`, and `lib, bin` for a crate that has both), its version, the crates of the same workspace that it depends on, as `cargo metadata` reports them, and its description. Rows are in name order. The workspace is the one of the Rust markers (see Rust crates).
@@ -2320,6 +2945,8 @@ The description is the `description` of the `Cargo.toml` of the crate, with `des
   - `columns=` adds a column after Description for each key of the table `[package.metadata]` of the `Cargo.toml` of a crate, in the order given. Each key is a dotted path written as `metadata.<key>[.<key>...]`, so `metadata.docs.tier` is `package.metadata.docs.tier`. The full `package.metadata.` form is not accepted. A key is bare TOML: letters, digits, `-` and `_`, so a quoted key and a key with a dot in it are not possible. The header of the column is the last key, `tier` for that one. A crate with no such key has an empty cell. A string, boolean, number or date has its text, a number as TOML writes it, and an array of those has its items joined by `, `. A table, or an array with a table or an array in it, is an error that names the crate and the key, and so is a bad key. Workspace inheritance does not apply to metadata: `[workspace.metadata]` is not read, and `owner.workspace = true` is a table, so an error. It works with no cargo too, since docgen reads the key from the `Cargo.toml` of the crate, as `cargo metadata` does.
 
 A value that is not one of the lists, a glob that is not valid, a crate outside the repository, no crate that matches and a missing `Cargo.toml` in the module directory are errors.
+
+With `repo=`, the table lists the crates of the Cargo workspace of that entry of the `repos` setting (see Remote repositories).
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -2382,19 +3009,52 @@ A value that is not one of the lists, a glob that is not valid, a crate outside 
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### The crates of the Cargo workspace of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-rust -->
+```yaml
+upstream-rust:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: rust
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-crates.md -->
+#### Before
+
+```
+<!-- docgen:crates repo=upstream-rust kind=lib match=core-* -->
+<!-- /docgen:crates -->
+```
+
+#### After
+
+```
+<!-- docgen:crates repo=upstream-rust kind=lib match=core-* -->
+| Crate | Path | Kind | Version | Depends on | Description |
+|---|---|---|---|---|---|
+| `core-a` | `rust/crates/core-a` | lib | 0.1.0 |  | The core of the fixture app. |
+<!-- /docgen:crates -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:usage
 
 <!-- docgen:doc pkg=. section="docgen:usage" -->
 The usage of a command.
 
-	docgen:usage cmd=<dir> [args="<args>"]
-	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+	docgen:usage cmd=<dir> [args="<args>"] [repo=<name>]
+	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 
 docgen builds the command in that directory, relative to the repository root, and runs it with `-h`. With `args=`, the arguments are that value, split on spaces, such as `args="help config"` or `args=--help`. In the value, `\"` starts and ends an argument with spaces: `args="--name \"a b\""`.
 
 With `crate=`, the command is a binary of a Cargo package (see Rust crates), not a Go command, and `cmd=` is an error with it. `bin=` is the name of the binary. It can be left out when the package has one binary, and a name that the package does not have is an error that lists the ones it has. docgen builds the binary with `cargo build --locked --bin`. The rules for the output are the ones below, so a binary that uses clap prints its usage with `-h`, and a subcommand with `args="help <name>"` or `args="<name> --help"`. `bin=` with no `crate=` is an error.
 
 A build failure, a panic, an exit status other than 0, 1 or 2, or output with no line that starts with usage, in any letter case, and no flag line, is an error. This also applies to arguments that do not ask for help, so a command such as `version` must print a usage line or a flag line, such as `usage: tool version`.
+
+With `repo=`, `cmd=` is a directory of the repository of that entry of the `repos` setting and `crate=` a package of its Cargo workspace (see Remote repositories).
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -2542,6 +3202,79 @@ Options:
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+#### The usage of a Go command and a Rust binary of another repository, with `repo=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-rust -->
+```yaml
+upstream-rust:
+  url: upstream.bundle
+  ref: v1.0.0
+  module: rust
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/cmd/tool/main.go symbol=main -->
+```go
+func main() {
+	n := flag.Int("n", 3, "how many lines to print")
+	flag.Parse()
+	for i := 0; i < *n; i++ {
+		fmt.Println(i)
+	}
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-usage.md -->
+#### Before
+
+```
+<!-- docgen:usage repo=upstream cmd=cmd/tool -->
+<!-- /docgen:usage -->
+
+<!-- docgen:usage repo=upstream-rust crate=cargo-b-cli -->
+<!-- /docgen:usage -->
+```
+
+#### After
+
+````
+<!-- docgen:usage repo=upstream cmd=cmd/tool -->
+```text
+Usage of tool:
+  -n int
+    	how many lines to print (default 3)
+```
+<!-- /docgen:usage -->
+
+<!-- docgen:usage repo=upstream-rust crate=cargo-b-cli -->
+```text
+Inspect the demo workspace
+
+Usage: demo [OPTIONS] <COMMAND>
+
+Commands:
+  show   Print the jobs
+  label  Print the jobs with a prefix
+  help   Print this message or the help of the given subcommand(s)
+
+Options:
+  -j, --jobs <JOBS>  How many jobs to run [default: 1]
+  -h, --help         Print help
+  -V, --version      Print version
+```
+<!-- /docgen:usage -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ### docgen:var
 
 <!-- docgen:doc pkg=. section="docgen:var" -->
@@ -2555,6 +3288,8 @@ A key that is not in `vars` is an error. The value is a string:
   - `print=%q`, or any other fmt verb, is the string with that verb: `"v1.2.3"`. A verb that a string cannot use, such as `%d`, is an error.
   - `print=name` is an error, since a value of `vars` is not a constant.
   - With `code=false`, the value has no backticks, as for `docgen:const`.
+
+`repo=` is an error: a variable comes from the `vars` of this repository.
 <!-- /docgen:doc -->
 
 The boxes of `docgen:var` and `docgen:text` use this `.docgen.yaml`:
@@ -2627,6 +3362,8 @@ The template has these forms:
   - `{{` is a literal `{`.
   - `\n` is a line ending, since an argument is one line.
   - `\\` is a backslash, so `\\n` is a backslash and an `n`.
+
+`repo=` is an error: a variable comes from the `vars` of this repository.
 <!-- /docgen:doc -->
 
 <!-- site:editor -->
@@ -2662,9 +3399,11 @@ go install example.com/lamp@v1.2.3
 <!-- docgen:doc pkg=. section="docgen:docgen" -->
 A page of a sample directory, before and after an update.
 
-	docgen:docgen root=<dir> page=<path in root> [module=<dir>]
+	docgen:docgen root=<dir> page=<path in root> [module=<dir>] [repo=<name>]
 
 docgen copies `root` to a temporary directory, runs update on the copy, and writes the page before and after it under the headings Before and After. `page` and `module` are relative to `root`. The update reads the `.docgen.yaml` of `root` for `docs`, `print` and `vars`, and uses the `jobs`, `tags` and `depth` of the outer run. The `features` settings of the outer run do not apply to a nested run, since the crates of its workspace are not those of the outer run, but the markers of its pages can set `features=`. The update always fills `page`, also outside `docs`. `GOWORK` applies only when its file is in `root`. Markers with one `root` and `module` use one copy and one update. An error of the update is an error of the marker, and a region that the update excerpts counts as used. Pages under `root` are not part of the outer run or its checks, unless `root` holds the page of the marker.
+
+With `repo=`, `root=` is a directory of the repository of that entry of the `repos` setting, at its ref (see Remote repositories). docgen copies it from the checkout, and the update reads the `.docgen.yaml` of that `root`.
 <!-- /docgen:doc -->
 
 Each box of this page comes from a marker in this form. At the default depth this marker in a sample page is an error, so it has no box:
@@ -2674,12 +3413,470 @@ Each box of this page comes from a marker in this form. At the default depth thi
 <!-- /docgen:docgen -->
 ```
 
+#### A page of a sample directory of another repository, with `repo=`
+
+docgen keeps `depth: 2` in its own `.docgen.yaml`, so this marker in a sample page works.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/repo/docs/machines/guide-const.md -->
+```
+The default wait is <!-- docgen:const pkg=machine name=DefaultWait --><!-- /docgen:const -->.
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-docgen.md -->
+#### Before
+
+```
+<!-- docgen:docgen repo=upstream root=. page=docs/machines/guide-const.md module=v2 -->
+<!-- /docgen:docgen -->
+```
+
+#### After
+
+````
+<!-- docgen:docgen repo=upstream root=. page=docs/machines/guide-const.md module=v2 -->
+#### Before
+
+```
+The default wait is <!-- docgen:const pkg=machine name=DefaultWait --><!-- /docgen:const -->.
+```
+
+#### After
+
+```
+The default wait is <!-- docgen:const pkg=machine name=DefaultWait -->`250ms`<!-- /docgen:const -->.
+```
+<!-- /docgen:docgen -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+### docgen:include
+
+<!-- docgen:doc pkg=. section="docgen:include" -->
+A Markdown page, or one section of it, of this repository or of another.
+
+	docgen:include file=<repo path> [section=<heading>] [level=<1-6>] [repo=<name>]
+
+The arguments:
+
+  - `file=` is a Markdown page, relative to the repository root. A file that does not end in `.md` is an error, and so is the page of the marker.
+  - `section=` is the text of a heading of the page, as it renders or as it is written, such as `section="Install"`. The body is that heading and the text up to the next heading of the same or a higher level. A `section=` that starts with `#` is the anchor of the heading instead, such as `section=#install-1`, for a page with two headings of one text. With no `section=`, the body is the whole page.
+  - `level=` is the level of the top heading of the body, from 1 to 6. With no `level=`, it is one more than the level of the last heading before the marker, or 1 when there is none. Each heading of the body moves by the same number of levels, and a heading underlined with `=` or `-` that moves becomes a heading with `#` marks.
+  - `repo=` reads the page from the repository of that entry of the `repos` setting, at its ref (see Remote repositories).
+
+The body is the page as its last update wrote it: a page of this run has its markers filled first. The tags of its markers and its region marks go, and their bodies stay as text, so the body holds no marker that a run fills again. A marker of the included text that the source page has not filled shows no value; run update in that repository first.
+
+The links and images of the body work from the page of the marker:
+
+  - A link to a heading of the body, such as `#configure`, goes to that heading in the page of the marker, with the anchor that the heading has there. When the page has a heading of the same text before it, the anchor has a number, such as `#configure-1`.
+  - A relative link of a page of this repository is relative to the directory of the page of the marker, such as `../guide/img/a.png`. A path that starts with `/` stays as it is.
+  - A relative link of a page of another repository, and a link to an anchor of the source page outside the body, is a URL of the file at the commit of the ref: `<web>/blob/<sha>/<path>`, and `<web>/raw/<sha>/<path>` for an image, so that it renders. `<web>` is the `web` of the entry, or the page of a GitHub URL. Such a link of an entry with no `web` is an error.
+  - A link with a scheme, an autolink and a link in an HTML tag stay as they are.
+
+check reads the links of the body as links of the page of the marker, with its line numbers. A URL at the commit of an entry must reach a file of that checkout, and its anchor, as a local link must.
+
+These are errors, with the page and line of the marker:
+
+  - A `section=` that no heading has. The error lists the headings of the page.
+  - A `section=` of more than one heading. The error gives the line and the anchor of each, for a `section=#anchor`.
+  - A heading that would be below level 6, and a `level=` that is not a number from 1 to 6.
+  - A page with no text.
+<!-- /docgen:doc -->
+
+#### A whole page of this repository, with no `section=`
+
+The marker of the page is gone and its value stays, the headings move below `## Notes`, the relative links start from the page of the marker, and `#checks` stays a link into the page.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/docs/shared/notes.md -->
+```
+# Release notes
+
+The team <!-- docgen:var name=team --><!-- /docgen:var --> writes these notes.
+
+## Checks
+
+Each release passes [the checks](#checks) and the [lamp test](../../upstream/README.md).
+
+![The diagram](img/diagram.svg)
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/include-file.md -->
+#### Before
+
+```
+# Handbook
+
+## Notes
+
+<!-- docgen:include file=docs/shared/notes.md -->
+<!-- /docgen:include -->
+```
+
+#### After
+
+```
+# Handbook
+
+## Notes
+
+<!-- docgen:include file=docs/shared/notes.md -->
+### Release notes
+
+The team `N0CALL` writes these notes.
+
+#### Checks
+
+Each release passes [the checks](#checks) and the [lamp test](../upstream/README.md).
+
+![The diagram](shared/img/diagram.svg)
+<!-- /docgen:include -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A section of a page in another repository, with `section=` and `repo=`
+
+The links and the image become URLs at the commit of `v1.0.0`, `#configure` stays a link to the heading in the page, and `#usage`, outside the section, goes to the page upstream.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/upstream/README.md -->
+```
+# Upstream
+
+The upstream project of the fixture: a lamp, a dimmer and a door.
+
+## Install
+
+Run [the install script](scripts/install.sh), then read [Configure](#configure) and [Usage](#usage).
+
+![The logo](docs/logo.svg)
+
+A lamp waits <!-- docgen:const pkg=machine name=DefaultWait -->`250ms`<!-- /docgen:const --> before it starts.
+
+### Configure
+
+The fields are in [the config of the lamp](v2/machine/machine.go).
+
+## Status
+
+Release 1.0.0 is the current release.
+
+## Usage
+
+See [the guides](docs/machines/).
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/include-section.md -->
+#### Before
+
+```
+# Fork
+
+## Upstream install
+
+<!-- docgen:include repo=upstream file=README.md section=Install -->
+<!-- /docgen:include -->
+```
+
+#### After
+
+```
+# Fork
+
+## Upstream install
+
+<!-- docgen:include repo=upstream file=README.md section=Install -->
+### Install
+
+Run [the install script](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/README.md#usage).
+
+![The logo](https://github.com/example/upstream/raw/bd01ec4f2bad672f15222a2f137de246ba99a70b/docs/logo.svg)
+
+A lamp waits `250ms` before it starts.
+
+#### Configure
+
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/v2/machine/machine.go).
+<!-- /docgen:include -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A section at another level, with `level=`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/docs/shared/notes.md -->
+```
+# Release notes
+
+The team <!-- docgen:var name=team --><!-- /docgen:var --> writes these notes.
+
+## Checks
+
+Each release passes [the checks](#checks) and the [lamp test](../../upstream/README.md).
+
+![The diagram](img/diagram.svg)
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/include-level.md -->
+#### Before
+
+```
+# Fork
+
+<!-- docgen:include repo=upstream file=README.md section=Configure level=2 -->
+<!-- /docgen:include -->
+
+<!-- docgen:include file=docs/shared/notes.md section=Checks level=4 -->
+<!-- /docgen:include -->
+```
+
+#### After
+
+```
+# Fork
+
+<!-- docgen:include repo=upstream file=README.md section=Configure level=2 -->
+## Configure
+
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/v2/machine/machine.go).
+<!-- /docgen:include -->
+
+<!-- docgen:include file=docs/shared/notes.md section=Checks level=4 -->
+#### Checks
+
+Each release passes [the checks](#checks) and the [lamp test](../upstream/README.md).
+
+![The diagram](shared/img/diagram.svg)
+<!-- /docgen:include -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+## Remote repositories
+
+<!-- docgen:doc pkg=. section="Remote repositories" -->
+A marker with `repo=<name>` reads another repository, at one commit, in place of this one. The `repos` setting of the config file names each one, and no flag or variable sets it:
+
+	repos:
+	  upstream:
+	    url: https://github.com/example/upstream
+	    ref: v1.2.3
+	  upstream-tip:
+	    url: https://github.com/example/upstream
+	    branch: main
+	  engine:
+	    url: git@github.com:example/engine.git
+	    ref: 2f8b63d199d2db423cf5642ad461f3ee76cc6f8c
+	    module: crates
+
+A name has letters, digits, `_` and `-`. The keys of an entry:
+
+  - `url` is a git URL, such as `https://`, `ssh://`, `git@host:path` or `file://`, or a path relative to the repository root, of a repository or of a git bundle file. It is required.
+  - `ref` is a tag, or a full commit SHA in lower case: 40 hex digits, or 64 for a repository with SHA-256 names. Both are fixed pins. A value of 7 to 39 hex digits is an error, since a short SHA is not a pin, and a tag that the repository does not have is an error that names `branch`.
+  - `branch` is a branch, whose tip each run reads. An entry has one of `ref` and `branch`. A tag and a branch can have one name, and the two behave in different ways in CI, so the key states which one it is and docgen never guesses.
+  - `module` is the directory of the Go module and of the Cargo workspace in that repository. With none, it is the `module` of the `.docgen.yaml` at the root of that repository, or else its root. It is a key of the entry and not an argument of the marker, since each marker of one repository uses the same one. For a Go module and a Cargo workspace in two directories, give two entries with the same `url` and `ref` and another `module`; the run fetches the commit once.
+  - `web` is the base URL of the repository on the web, in the layout of GitHub, for the links of `docgen:include`. A GitHub URL gives it with no `web`.
+
+`repo=` works on `docgen:output`, `docgen:code`, `docgen:config`, `docgen:configulator`, `docgen:const`, `docgen:errors`, `docgen:states`, `docgen:doc`, `docgen:gomod`, `docgen:cargo`, `docgen:crates`, `docgen:usage`, `docgen:docgen` and `docgen:include`. On `docgen:var` and `docgen:text` it is an error, since a variable comes from the `vars` of this repository. A name that is not in `repos` is an error that lists the names.
+
+With `repo=`, `file=`, `cmd=` and `root=` are relative to the root of that repository, `exec=` runs in that root, and `pkg=` and `crate=` name a package of its module or its Cargo workspace, with the rules of this repository. A path that leaves the checkout is an error. A marker needs its toolchain, as it does here: go for a Go marker that loads or runs code, and cargo for a Rust marker that builds.
+
+docgen runs `git` from the `PATH`, so these markers need git. It fetches the one commit with no history, with `git fetch --depth 1 --filter=blob:none`, checks it out with no `.git`, and keeps the files in `docgen/repos/<hash of the url>/<sha>` of the user cache directory, which later runs reuse. Each entry fetches once in a run, nested `docgen:docgen` runs included, and entries with one `url` and `ref` share the fetch. A fetch goes to a new directory that it renames at the end, so two runs at the same time do not see a part of a checkout. Nothing writes to a checkout: builds go to the temporary directory of the run, and the value test and the states hook use a copy, as they do here. A `url` that is a path needs no network, so docgen fetches it into the temporary directory of the run on each run, and the cache does not hold it.
+
+A tag or a SHA in the cache reads no network. A tag is a fixed pin, so a tag that moves on the server keeps the commit of its first fetch. A branch reads its tip with `git ls-remote` on each run, so the result of check can change after a push to that branch, with no change in this repository. Pin a tag or a SHA in a repository whose CI runs check, and let Renovate move the pin.
+
+The `offline` setting, `DOCGEN_OFFLINE=1` or `-offline` reads the cache alone, as `GOPROXY=off` does for Go modules. A tag or a SHA that is not in the cache is an error with the hint to run once with the network. A branch is the tip of the last run with the network, with a notice on standard error that names its SHA, and an error when no run has read it.
+
+git runs with your environment, so your git config, credential helpers and SSH keys apply, and with `GIT_TERMINAL_PROMPT=0`, so a missing credential is an error, not a prompt. docgen adds no token to a URL. A message shows a URL with its password as `xxxxx`. Do not put a token in `url`, since the file is committed. A failed fetch is an error that names the entry and the URL, with the standard error of git.
+
+check reports an entry that no marker of a scanned page reads as `unused: .docgen.yaml: repo name`. A link of a page to `<web>/blob/<sha>/<path>`, `<web>/tree/<sha>/<path>` or `<web>/raw/<sha>/<path>`, at the commit of an entry that the run reads, must reach a file of that checkout, and its anchor, or it is broken. check never looks for a newer tag. A Renovate custom manager can bump the `ref` of an entry with a GitHub `url` that comes before it:
+
+	{
+	  "customManagers": [
+	    {
+	      "customType": "regex",
+	      "managerFilePatterns": ["/(^|/)\\.docgen\\.yaml$/"],
+	      "matchStrings": [
+	        "url: https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\s+ref: (?<currentValue>v\\S+)"
+	      ],
+	      "datasourceTemplate": "github-tags"
+	    }
+	  ]
+	}
+
+The playground runs in a browser, with no git and no access to a git server, so a marker with `repo=` is an error there.
+<!-- /docgen:doc -->
+
+#### A section at a tag, at a commit SHA and at the tip of a branch, with `ref:` and `branch:`
+
+The tag and the SHA pin the commit of release 1.0.0. The branch is its tip, one commit later.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream -->
+```yaml
+upstream:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-sha -->
+```yaml
+upstream-sha:
+  url: upstream.bundle
+  ref: bd01ec4f2bad672f15222a2f137de246ba99a70b
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-main -->
+```yaml
+upstream-main:
+  url: upstream.bundle
+  branch: main
+  web: https://github.com/example/upstream
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/upstream/README.md -->
+```
+# Upstream
+
+The upstream project of the fixture: a lamp, a dimmer and a door.
+
+## Install
+
+Run [the install script](scripts/install.sh), then read [Configure](#configure) and [Usage](#usage).
+
+![The logo](docs/logo.svg)
+
+A lamp waits <!-- docgen:const pkg=machine name=DefaultWait -->`250ms`<!-- /docgen:const --> before it starts.
+
+### Configure
+
+The fields are in [the config of the lamp](v2/machine/machine.go).
+
+## Status
+
+Release 1.0.0 is the current release.
+
+## Usage
+
+See [the guides](docs/machines/).
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/upstream-next/README.md -->
+```
+# Upstream
+
+The upstream project of the fixture: a lamp, a dimmer and a door.
+
+## Install
+
+Run [the install script](scripts/install.sh), then read [Configure](#configure) and [Usage](#usage).
+
+![The logo](docs/logo.svg)
+
+A lamp waits <!-- docgen:const pkg=machine name=DefaultWait -->`250ms`<!-- /docgen:const --> before it starts.
+
+### Configure
+
+The fields are in [the config of the lamp](v2/machine/machine.go).
+
+## Status
+
+Release 1.1.0 is in progress on main.
+
+## Usage
+
+See [the guides](docs/machines/).
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/repo-refs.md -->
+#### Before
+
+```
+# Pins
+
+## Tag v1.0.0
+
+<!-- docgen:include repo=upstream file=README.md section=Status -->
+<!-- /docgen:include -->
+
+## Commit SHA
+
+<!-- docgen:include repo=upstream-sha file=README.md section=Status -->
+<!-- /docgen:include -->
+
+## Branch main
+
+<!-- docgen:include repo=upstream-main file=README.md section=Status -->
+<!-- /docgen:include -->
+```
+
+#### After
+
+```
+# Pins
+
+## Tag v1.0.0
+
+<!-- docgen:include repo=upstream file=README.md section=Status -->
+### Status
+
+Release 1.0.0 is the current release.
+<!-- /docgen:include -->
+
+## Commit SHA
+
+<!-- docgen:include repo=upstream-sha file=README.md section=Status -->
+### Status
+
+Release 1.0.0 is the current release.
+<!-- /docgen:include -->
+
+## Branch main
+
+<!-- docgen:include repo=upstream-main file=README.md section=Status -->
+### Status
+
+Release 1.1.0 is in progress on main.
+<!-- /docgen:include -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
 ## Rust crates
 
 <!-- docgen:doc pkg=. section="Rust crates" -->
 A marker with `crate=` is for Rust: `docgen:const`, `docgen:doc`, `docgen:errors`, `docgen:config`, `docgen:configulator`, `docgen:states`, `docgen:output`, `docgen:usage` and `docgen:cargo`. `crate=` is the name of a package of the Cargo workspace whose `Cargo.toml` is in the module directory, as `cargo metadata` reports it, and `docgen:crates` reads the same workspace. A name that is not a package of the workspace is an error that lists the packages, and a marker with both `crate=` and `pkg=` is an error.
 
-These markers run `cargo` from the `PATH` and need stable Rust. With no `cargo` on the `PATH`, docgen reads the workspace from its `Cargo.toml` files: the members, with the globs of `workspace.members` and `workspace.exclude`, and of each package its fields with workspace inheritance, its targets as a manifest lists them or as cargo finds them in `src/lib.rs`, `src/main.rs`, `src/bin`, `examples`, `tests` and `benches`, its features, and its path dependencies on other members. The markers that read only the source then work, given a helper from `DOCGEN_RUST_HELPER` (see below): `docgen:doc`, `docgen:errors`, `docgen:const` with `print=raw`, `docgen:crates` and `docgen:cargo`, and `docgen:code symbol=` in a Rust file. A marker that needs a build, the value test or a doctest is an error that says it needs cargo: `docgen:const` with another `print=`, `docgen:config`, `docgen:configulator`, `docgen:output` and `docgen:usage` with `crate=`. Each cargo command passes `--locked`, so the run never changes `Cargo.lock`, and a `Cargo.lock` that is out of date is an error with the cargo command that updates it. Cargo downloads crates at the versions of `Cargo.lock` and builds into the temporary directory of the run, never into your `target` directory. The markers of one run read the workspace once and build each binary and example once. Each cargo command, and each program that a cargo build made, counts toward the limit on commands at once, as a go command does. Each one stops after 10 minutes, the limit of a run of a Go example, since a cold build of a crate with many dependencies can take longer than the 5 minutes of a Go build. A `jobs` value other than 0 is the `CARGO_BUILD_JOBS` of each command.
+These markers run `cargo` from the `PATH` and need stable Rust. With no `cargo` on the `PATH`, docgen reads the workspace from its `Cargo.toml` files: the members, with the globs of `workspace.members` and `workspace.exclude`, and of each package its fields with workspace inheritance, its targets as a manifest lists them or as cargo finds them in `src/lib.rs`, `src/main.rs`, `src/bin`, `examples`, `tests` and `benches`, its features, and its path dependencies on other members. The markers that read only the source then work, given a helper from `DOCGEN_RUST_HELPER` (see below): `docgen:doc`, `docgen:errors`, `docgen:const` with `print=raw`, `docgen:crates` and `docgen:cargo`, and `docgen:code symbol=` in a Rust file. A marker that needs a build, the value test or a doctest is an error that names cargo as missing: `docgen:const` with another `print=`, `docgen:config`, `docgen:configulator`, `docgen:output` and `docgen:usage` with `crate=`. Each cargo command passes `--locked`, so the run never changes `Cargo.lock`, and a `Cargo.lock` that is out of date is an error with the cargo command that updates it. Cargo downloads crates at the versions of `Cargo.lock` and builds into the temporary directory of the run, never into your `target` directory. The markers of one run read the workspace once and build each binary and example once. Each cargo command, and each program that a cargo build made, counts toward the limit on commands at once, as a go command does. Each one stops after 10 minutes, the limit of a run of a Go example, since a cold build of a crate with many dependencies can take longer than the 5 minutes of a Go build. A `jobs` value other than 0 is the `CARGO_BUILD_JOBS` of each command.
 
 `docgen:const`, `docgen:doc`, `docgen:errors`, `docgen:config` and `docgen:configulator` read the library of the package, or else its binary with the name of the package, or else its one binary. `name=` and `type=` are paths from the crate root, such as `limits::MAX_JOBS`, with or without `crate::`. A path can go through a `use` of the crate, such as a `pub use` at the root. An associated item of an inherent impl is `Type::NAME`. A path that names nothing is an error that lists the names of the nearest module.
 

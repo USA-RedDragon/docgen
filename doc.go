@@ -21,8 +21,8 @@
 //	docgen check [directory]
 //
 // update rewrites the body of every marker. check rewrites nothing, lists each
-// marker whose body differs from what update writes, each region, diagram
-// and variable that no marker uses, and each link that reaches nothing, and exits 1 when there
+// marker whose body differs from what update writes, each region, diagram,
+// variable and repository that no marker uses, and each link that reaches nothing, and exits 1 when there
 // is one. Both exit 1 on an error, for example a marker with the name of a
 // type that does not exist. update writes nothing unless every marker of every
 // page succeeds. check lists stale markers and errors together. Package paths are relative to the module
@@ -70,6 +70,11 @@
 //     to each cargo command.
 //   - `vars` holds the values of the `docgen:var` and `docgen:text` markers. Only
 //     the file sets it. A key has letters, digits, `_` and `-`.
+//   - `repos` names the other repositories that markers with `repo=` read. Only
+//     the file sets it. See Remote repositories.
+//   - `offline` is `true` or `false`, and the default is `false`. With `true`, the
+//     repositories of `repos` come from the cache alone. `DOCGEN_OFFLINE=1` and
+//     `-offline` set it too. See Remote repositories.
 //
 // `check -diff` prints a unified diff of each stale page and generated file to
 // standard output, in path order, so `docgen check -diff | patch -p0` at the root
@@ -86,12 +91,12 @@
 // The output of a program, a command or an Example, or the checked code of a
 // Rust doctest.
 //
-//	docgen:output cmd=<dir>
-//	docgen:output exec="<command>"
-//	docgen:output test=<pkg>.<ExampleName>
-//	docgen:output crate=<package> example=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
-//	docgen:output crate=<package> bin=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
-//	docgen:output crate=<package> doctest=<path::item> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:output cmd=<dir> [repo=<name>]
+//	docgen:output exec="<command>" [repo=<name>]
+//	docgen:output test=<pkg>.<ExampleName> [repo=<name>]
+//	docgen:output crate=<package> example=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output crate=<package> bin=<name> [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output crate=<package> doctest=<path::item> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // The arguments:
 //
@@ -142,14 +147,20 @@
 //     from `///`, `//!` and `/** */` comments; a doc comment from a `#[doc]`
 //     attribute or a macro is an error.
 //
+// With `repo=`, the marker runs in the checkout of that entry of the `repos`
+// setting (see Remote repositories): `cmd=` is a directory of that repository,
+// `exec=` runs in its root, `test=` names a package of its module and `crate=` a
+// package of its Cargo workspace. A command must not write to the checkout, which
+// later runs share.
+//
 // # docgen:code
 //
 // An excerpt of a file of the repository.
 //
-//	docgen:code file=<repo path> symbol=<Name>
-//	docgen:code file=<repo path> region=<name>
-//	docgen:code file=<repo path> lines=<a>-<b>
-//	docgen:code file=<repo path>
+//	docgen:code file=<repo path> symbol=<Name> [repo=<name>]
+//	docgen:code file=<repo path> region=<name> [repo=<name>]
+//	docgen:code file=<repo path> lines=<a>-<b> [repo=<name>]
+//	docgen:code file=<repo path> [repo=<name>]
 //
 // The arguments:
 //
@@ -198,6 +209,10 @@
 // On a scanned page, the excerpt is the text that update writes to that page. An
 // excerpt of the page of its own marker is an error, and so are excerpts that do
 // not settle in 8 passes.
+//
+// With `repo=`, `file=` is a path of the repository of that entry of the `repos`
+// setting, at its ref, and each form above works the same (see Remote
+// repositories). check reports the unused regions of this repository only.
 //
 // # Rust symbols
 //
@@ -249,7 +264,7 @@
 // A table of the fields of a struct type, with the columns Field, Type, Default
 // and Description.
 //
-//	docgen:config pkg=<path> type=<Config> [print=<go|raw|config|name|verb>]
+//	docgen:config pkg=<path> type=<Config> [print=<go|raw|config|name|verb>] [repo=<name>]
 //
 // `type=` is a struct type of the package, exported or not. It can also be an
 // alias or a defined type of a struct type, or of an instance of a generic
@@ -378,7 +393,7 @@
 // For a Rust crate, `crate=` takes the place of `pkg=`, and `type=` is a struct
 // from the crate root (see Rust crates):
 //
-//	docgen:config crate=<package> type=<path> [print=<display|debug|raw|name|spec>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:config crate=<package> type=<path> [print=<display|debug|raw|name|spec>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // The table has the columns Field, Type, Default and Description, as in Go. The
 // struct has named fields and no generics, and it can be private. A struct is
@@ -486,17 +501,20 @@
 //   - A struct in a module with a `#[cfg]` that is false in the test build.
 //   - `print=name` when two consts of the type of a field have its value.
 //
+// With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo
+// workspace of that entry of the `repos` setting (see Remote repositories).
+//
 // # docgen:configulator
 //
 // The reference table of a config type of [configulator]: each key, with its
 // type, default, environment variable, flag and description.
 //
-//	docgen:configulator pkg=<path> type=<Config> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>]
+//	docgen:configulator pkg=<path> type=<Config> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>] [repo=<name>]
 //
 // For a Rust crate, `type=` is a struct with `#[derive(Config)]` of
 // [configulator-rs]:
 //
-//	docgen:configulator crate=<package> type=<path> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:configulator crate=<package> type=<path> [env=<prefix>] [envsep=<separator>] [flagsep=<separator>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // The table is the one that `configulator --markdown` of configulator-cli
 // prints, with no heading. docgen gets it from the markdown function of
@@ -515,12 +533,16 @@
 //     test calls a hidden markdown function of configulator-rs, which versions
 //     0.3.1 to 0.5.0 have.
 //
+// With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo
+// workspace of that entry of the `repos` setting (see Remote repositories). A Go
+// marker runs the configulator of the `go.mod` of that module.
+//
 // # docgen:const
 //
 // The value of a constant, or of a package-level var with a constant initial
 // value, exported or not. It goes inline in a sentence.
 //
-//	docgen:const pkg=<path> name=<Name> [print=<go|raw|config|name|verb>] [code=false]
+//	docgen:const pkg=<path> name=<Name> [print=<go|raw|config|name|verb>] [code=false] [repo=<name>]
 //
 // `print=` sets how the value prints:
 //
@@ -557,7 +579,7 @@
 // For a Rust crate, `crate=` takes the place of `pkg=`, and `name=` is a path
 // from the crate root (see Rust crates):
 //
-//	docgen:const crate=<package> name=<path> [print=<display|debug|raw|name|spec>] [code=false] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:const crate=<package> name=<path> [print=<display|debug|raw|name|spec>] [code=false] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // `name=` is a `const`, a `static` that is not `mut`, or an associated const of
 // an inherent impl, such as `limits::Port::HTTP`. Private items work too. The
@@ -595,7 +617,7 @@
 // For a C file, `file=` takes the place of `pkg=`, and `name=` is an
 // object-like `#define`:
 //
-//	docgen:const file=<path> name=<DEFINE> [print=value] [code=false]
+//	docgen:const file=<path> name=<DEFINE> [print=value] [code=false] [repo=<name>]
 //
 // `file=` is a `.c` or `.h` file, relative to the repository root and inside it,
 // as for `docgen:code`. The value is the replacement list of the `#define` as the
@@ -630,6 +652,9 @@
 //   - A function-like macro, such as `#define F(x) ...`, and a `#define` with
 //     no replacement text, such as `#define FLAG`.
 //
+// With `repo=`, `pkg=`, `crate=` and the C `file=` read the repository of that
+// entry of the `repos` setting, at its ref (see Remote repositories).
+//
 // # docgen:errors
 //
 // A table of the errors named in the doc comments of the constructors and
@@ -637,12 +662,12 @@
 // imports and the root package of the module. Consts and vars of any error type
 // count.
 //
-//	docgen:errors pkg=<path> type=<Type>
+//	docgen:errors pkg=<path> type=<Type> [repo=<name>]
 //
 // For a Rust crate, `type=` is an enum or a struct that derives `Error` of
 // [thiserror]:
 //
-//	docgen:errors crate=<package> type=<path>
+//	docgen:errors crate=<package> type=<path> [repo=<name>]
 //
 // The table has a row for each variant of the enum, or one row for the struct.
 // The columns are the error, Returned by, its `#[error(...)]` message as the
@@ -684,11 +709,14 @@
 //   - A type with no `#[derive(Error)]` or `#[derive(thiserror::Error)]`.
 //   - An enum with no variants.
 //
+// With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo
+// workspace of that entry of the `repos` setting (see Remote repositories).
+//
 // # docgen:states
 //
 // The states and the transitions of a state machine, and an SVG diagram of them.
 //
-//	docgen:states pkg=<path> type=<Type> [run=<regexp>] [diagram=<path>]
+//	docgen:states pkg=<path> type=<Type> [run=<regexp>] [diagram=<path>] [repo=<name>]
 //
 // The diagram goes in `states/<pkg>-<type>.svg` next to the page. `diagram=` gives
 // another path, relative to the page, which must end in `.svg` and must not be a
@@ -700,7 +728,7 @@
 //
 // For a Rust crate:
 //
-//	docgen:states crate=<package> type=<path> [run=<filter>] [diagram=<path>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:states crate=<package> type=<path> [run=<filter>] [diagram=<path>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // `type=` is a path from the crate root (see Rust crates) to an enum or a struct
 // with no generics. The state of the machine is the variant of an enum:
@@ -796,12 +824,17 @@
 // machine at the first call that the hook records on it. Rust has no `type=` for a state type, and
 // the names of calls hold the variants of enum parameters.
 //
+// With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo
+// workspace of that entry of the `repos` setting (see Remote repositories). The
+// tests run on a copy, and the diagram goes next to the page of the marker, in
+// this repository, as with no `repo=`.
+//
 // # docgen:doc
 //
 // A doc comment as Markdown: the package doc, or the doc of a type, func, method
 // (`Type.Method`), const or var, or one `# heading` section of it.
 //
-//	docgen:doc pkg=<path> [name=<Name>] [section=<heading>]
+//	docgen:doc pkg=<path> [name=<Name>] [section=<heading>] [repo=<name>]
 //
 // A `pkg=` that names a directory outside the module, such as a tool with a `go.mod`
 // of its own, is the package doc of that directory. Its path is relative to the
@@ -810,7 +843,7 @@
 //
 // For a Rust crate:
 //
-//	docgen:doc crate=<package> [name=<path>] [section=<heading>]
+//	docgen:doc crate=<package> [name=<path>] [section=<heading>] [repo=<name>]
 //
 // With no `name=`, it is the crate doc: the `//!` comments of the crate root.
 // `name=` is an item or a module (see Rust crates). The doc of a module is the
@@ -832,22 +865,29 @@
 // Go links the names of a doc comment to pkg.go.dev with no setting to turn that
 // off, and Rust links to docs.rs the same way.
 //
+// With `repo=`, `pkg=` and `crate=` name a package of the module or the Cargo
+// workspace of that entry of the `repos` setting (see Remote repositories).
+//
 // # docgen:gomod
 //
 // A line of the `go.mod` of the module, or of the `go.mod` at `file=`. It goes inline
 // in a sentence.
 //
-//	docgen:gomod field=<go|toolchain|module> [file=<repo path>] [code=false]
+//	docgen:gomod field=<go|toolchain|module> [file=<repo path>] [code=false] [repo=<name>]
 //
 // With `code=false`, the value has no backticks, as for `docgen:const`.
+//
+// With `repo=`, the `go.mod` is the one of the module of that entry of the
+// `repos` setting, and `file=` is a path of that repository (see Remote
+// repositories).
 //
 // # docgen:cargo
 //
 // A value of a Cargo manifest of a Rust workspace, or the table of the features of a
 // crate. A value goes inline in a sentence.
 //
-//	docgen:cargo field=<key> [crate=<package>] [file=<repo path>] [code=false]
-//	docgen:cargo field=features crate=<package> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:cargo field=<key> [crate=<package>] [file=<repo path>] [code=false] [repo=<name>]
+//	docgen:cargo field=features crate=<package> [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // `field=` is a dotted key path in the TOML file, such as `package.rust-version`,
 // `workspace.package.version` or `dependencies.clap.version`. The file is the
@@ -884,11 +924,15 @@
 // `allfeatures=true`, and the features of the same package that each of those
 // enables. See Rust crates for the arguments.
 //
+// With `repo=`, the manifests are the ones of the Cargo workspace of that entry
+// of the `repos` setting, and `file=` is a path of that repository (see Remote
+// repositories).
+//
 // # docgen:crates
 //
 // A table of the crates of a Cargo workspace.
 //
-//	docgen:crates [kind=<lib|proc-macro|bin>] [deps=<normal|dev|build|all>] [match=<glob>]
+//	docgen:crates [kind=<lib|proc-macro|bin>] [deps=<normal|dev|build|all>] [match=<glob>] [repo=<name>]
 //	              [columns=<metadata.key>[,<metadata.key>...]]
 //
 // Each row is a crate: its name, its path relative to the repository root, its
@@ -932,12 +976,15 @@
 // the repository, no crate that matches and a missing `Cargo.toml` in the module
 // directory are errors.
 //
+// With `repo=`, the table lists the crates of the Cargo workspace of that entry
+// of the `repos` setting (see Remote repositories).
+//
 // # docgen:usage
 //
 // The usage of a command.
 //
-//	docgen:usage cmd=<dir> [args="<args>"]
-//	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>]
+//	docgen:usage cmd=<dir> [args="<args>"] [repo=<name>]
+//	docgen:usage crate=<package> [bin=<name>] [args="<args>"] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // docgen builds the command in that directory, relative to the repository root,
 // and runs it with `-h`. With `args=`, the arguments are that value, split on spaces, such as
@@ -959,6 +1006,10 @@
 // such as `version` must print a usage line or a flag line, such as
 // `usage: tool version`.
 //
+// With `repo=`, `cmd=` is a directory of the repository of that entry of the
+// `repos` setting and `crate=` a package of its Cargo workspace (see Remote
+// repositories).
+//
 // # docgen:var
 //
 // The value of a variable of the `vars` setting, as a code span. It goes inline in
@@ -974,6 +1025,8 @@
 //     `"v1.2.3"`. A verb that a string cannot use, such as `%d`, is an error.
 //   - `print=name` is an error, since a value of `vars` is not a constant.
 //   - With `code=false`, the value has no backticks, as for `docgen:const`.
+//
+// `repo=` is an error: a variable comes from the `vars` of this repository.
 //
 // # docgen:text
 //
@@ -993,11 +1046,13 @@
 //   - `\n` is a line ending, since an argument is one line.
 //   - `\\` is a backslash, so `\\n` is a backslash and an `n`.
 //
+// `repo=` is an error: a variable comes from the `vars` of this repository.
+//
 // # docgen:docgen
 //
 // A page of a sample directory, before and after an update.
 //
-//	docgen:docgen root=<dir> page=<path in root> [module=<dir>]
+//	docgen:docgen root=<dir> page=<path in root> [module=<dir>] [repo=<name>]
 //
 // docgen copies `root` to a temporary directory, runs update on the copy, and
 // writes the page before and after it under the headings Before and After. `page`
@@ -1010,6 +1065,180 @@
 // error of the marker, and a region that the update excerpts counts as used.
 // Pages under `root` are not part of the outer run or its checks, unless `root`
 // holds the page of the marker.
+//
+// With `repo=`, `root=` is a directory of the repository of that entry of the
+// `repos` setting, at its ref (see Remote repositories). docgen copies it from the
+// checkout, and the update reads the `.docgen.yaml` of that `root`.
+//
+// # docgen:include
+//
+// A Markdown page, or one section of it, of this repository or of another.
+//
+//	docgen:include file=<repo path> [section=<heading>] [level=<1-6>] [repo=<name>]
+//
+// The arguments:
+//
+//   - `file=` is a Markdown page, relative to the repository root. A file that
+//     does not end in `.md` is an error, and so is the page of the marker.
+//   - `section=` is the text of a heading of the page, as it renders or as it is
+//     written, such as `section="Install"`. The body is that heading and the text
+//     up to the next heading of the same or a higher level. A `section=` that
+//     starts with `#` is the anchor of the heading instead, such as
+//     `section=#install-1`, for a page with two headings of one text. With no
+//     `section=`, the body is the whole page.
+//   - `level=` is the level of the top heading of the body, from 1 to 6. With no
+//     `level=`, it is one more than the level of the last heading before the
+//     marker, or 1 when there is none. Each heading of the body moves by the same
+//     number of levels, and a heading underlined with `=` or `-` that moves
+//     becomes a heading with `#` marks.
+//   - `repo=` reads the page from the repository of that entry of the `repos`
+//     setting, at its ref (see Remote repositories).
+//
+// The body is the page as its last update wrote it: a page of this run has its
+// markers filled first. The tags of its markers and its region marks go, and
+// their bodies stay as text, so the body holds no marker that a run fills again.
+// A marker of the included text that the source page has not filled shows no
+// value; run update in that repository first.
+//
+// The links and images of the body work from the page of the marker:
+//
+//   - A link to a heading of the body, such as `#configure`, goes to that heading
+//     in the page of the marker, with the anchor that the heading has there. When
+//     the page has a heading of the same text before it, the anchor has a number,
+//     such as `#configure-1`.
+//   - A relative link of a page of this repository is relative to the directory
+//     of the page of the marker, such as `../guide/img/a.png`. A path that starts
+//     with `/` stays as it is.
+//   - A relative link of a page of another repository, and a link to an anchor
+//     of the source page outside the body, is a URL of the file at the commit of
+//     the ref: `<web>/blob/<sha>/<path>`, and `<web>/raw/<sha>/<path>` for an
+//     image, so that it renders. `<web>` is the `web` of the entry, or the page
+//     of a GitHub URL. Such a link of an entry with no `web` is an error.
+//   - A link with a scheme, an autolink and a link in an HTML tag stay as they
+//     are.
+//
+// check reads the links of the body as links of the page of the marker, with its
+// line numbers. A URL at the commit of an entry must reach a file of that
+// checkout, and its anchor, as a local link must.
+//
+// These are errors, with the page and line of the marker:
+//
+//   - A `section=` that no heading has. The error lists the headings of the page.
+//   - A `section=` of more than one heading. The error gives the line and the
+//     anchor of each, for a `section=#anchor`.
+//   - A heading that would be below level 6, and a `level=` that is not a number
+//     from 1 to 6.
+//   - A page with no text.
+//
+// # Remote repositories
+//
+// A marker with `repo=<name>` reads another repository, at one commit, in place
+// of this one. The `repos` setting of the config file names each one, and no flag
+// or variable sets it:
+//
+//	repos:
+//	  upstream:
+//	    url: https://github.com/example/upstream
+//	    ref: v1.2.3
+//	  upstream-tip:
+//	    url: https://github.com/example/upstream
+//	    branch: main
+//	  engine:
+//	    url: git@github.com:example/engine.git
+//	    ref: 2f8b63d199d2db423cf5642ad461f3ee76cc6f8c
+//	    module: crates
+//
+// A name has letters, digits, `_` and `-`. The keys of an entry:
+//
+//   - `url` is a git URL, such as `https://`, `ssh://`, `git@host:path` or
+//     `file://`, or a path relative to the repository root, of a repository or
+//     of a git bundle file. It is required.
+//   - `ref` is a tag, or a full commit SHA in lower case: 40 hex digits, or 64
+//     for a repository with SHA-256 names. Both are fixed pins. A value of 7 to 39
+//     hex digits is an error, since a short SHA is not a pin, and a tag that the
+//     repository does not have is an error that names `branch`.
+//   - `branch` is a branch, whose tip each run reads. An entry has one of `ref`
+//     and `branch`. A tag and a branch can have one name, and the two behave in
+//     different ways in CI, so the key states which one it is and docgen never
+//     guesses.
+//   - `module` is the directory of the Go module and of the Cargo workspace in
+//     that repository. With none, it is the `module` of the `.docgen.yaml` at the
+//     root of that repository, or else its root. It is a key of the entry and not
+//     an argument of the marker, since each marker of one repository uses the
+//     same one. For a Go module and a Cargo workspace in two directories, give two
+//     entries with the same `url` and `ref` and another `module`; the run fetches
+//     the commit once.
+//   - `web` is the base URL of the repository on the web, in the layout of
+//     GitHub, for the links of `docgen:include`. A GitHub URL gives it with no
+//     `web`.
+//
+// `repo=` works on `docgen:output`, `docgen:code`, `docgen:config`,
+// `docgen:configulator`, `docgen:const`, `docgen:errors`, `docgen:states`,
+// `docgen:doc`, `docgen:gomod`, `docgen:cargo`, `docgen:crates`,
+// `docgen:usage`, `docgen:docgen` and `docgen:include`. On `docgen:var` and
+// `docgen:text` it is an error, since a variable comes from the `vars` of this
+// repository. A name that is not in `repos` is an error that lists the names.
+//
+// With `repo=`, `file=`, `cmd=` and `root=` are relative to the root of that
+// repository, `exec=` runs in that root, and `pkg=` and
+// `crate=` name a package of its module or its Cargo workspace, with the rules of
+// this repository. A path that leaves the checkout is an error. A marker needs
+// its toolchain, as it does here: go for a Go marker that loads or runs code, and
+// cargo for a Rust marker that builds.
+//
+// docgen runs `git` from the `PATH`, so these markers need git. It fetches the one
+// commit with no history, with `git fetch --depth 1 --filter=blob:none`, checks
+// it out with no `.git`, and keeps the files in `docgen/repos/<hash of the
+// url>/<sha>` of the user cache directory, which later runs reuse. Each entry
+// fetches once in a run, nested `docgen:docgen` runs included, and entries with
+// one `url` and `ref` share the fetch. A fetch goes to a new directory that it
+// renames at the end, so two runs at the same time do not see a part of a
+// checkout. Nothing writes to a checkout: builds go to the temporary directory of
+// the run, and the value test and the states hook use a copy, as they do here. A
+// `url` that is a path needs no network, so docgen fetches it into the temporary
+// directory of the run on each run, and the cache does not hold it.
+//
+// A tag or a SHA in the cache reads no network. A tag is a fixed pin, so a tag
+// that moves on the server keeps the commit of its first fetch. A branch reads its
+// tip with `git ls-remote` on each run, so the result of check can change after a
+// push to that branch, with no change in this repository. Pin a tag or a SHA in a
+// repository whose CI runs check, and let Renovate move the pin.
+//
+// The `offline` setting, `DOCGEN_OFFLINE=1` or `-offline` reads the cache alone,
+// as `GOPROXY=off` does for Go modules. A tag or a SHA that is not in the cache is
+// an error with the hint to run once with the network. A branch is the tip of the last
+// run with the network, with a notice on standard error that names its SHA, and an
+// error when no run has read it.
+//
+// git runs with your environment, so your git config, credential helpers and SSH
+// keys apply, and with `GIT_TERMINAL_PROMPT=0`, so a missing credential is an
+// error, not a prompt. docgen adds no token to a URL. A message shows a URL with
+// its password as `xxxxx`. Do not put a token in `url`, since the file is
+// committed. A failed fetch is an error that names the entry and the URL, with
+// the standard error of git.
+//
+// check reports an entry that no marker of a scanned page reads as `unused:
+// .docgen.yaml: repo name`. A link of a page to `<web>/blob/<sha>/<path>`,
+// `<web>/tree/<sha>/<path>` or `<web>/raw/<sha>/<path>`, at the commit of an
+// entry that the run reads, must reach a file of that checkout, and its anchor,
+// or it is broken. check never looks for a newer tag. A Renovate custom manager
+// can bump the `ref` of an entry with a GitHub `url` that comes before it:
+//
+//	{
+//	  "customManagers": [
+//	    {
+//	      "customType": "regex",
+//	      "managerFilePatterns": ["/(^|/)\\.docgen\\.yaml$/"],
+//	      "matchStrings": [
+//	        "url: https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\s+ref: (?<currentValue>v\\S+)"
+//	      ],
+//	      "datasourceTemplate": "github-tags"
+//	    }
+//	  ]
+//	}
+//
+// The playground runs in a browser, with no git and no access to a git server,
+// so a marker with `repo=` is an error there.
 //
 // # Rust crates
 //
@@ -1032,7 +1261,7 @@
 // (see below): `docgen:doc`, `docgen:errors`, `docgen:const` with
 // `print=raw`, `docgen:crates` and `docgen:cargo`, and `docgen:code
 // symbol=` in a Rust file. A marker that needs a build, the value test or a
-// doctest is an error that says it needs cargo: `docgen:const` with another
+// doctest is an error that names cargo as missing: `docgen:const` with another
 // `print=`, `docgen:config`, `docgen:configulator`, `docgen:output` and
 // `docgen:usage` with `crate=`. Each cargo command passes `--locked`, so the
 // run never changes `Cargo.lock`, and a `Cargo.lock` that is out of date is an
@@ -1225,12 +1454,17 @@
 //     next to a scanned page that no `docgen:states` marker writes.
 //   - `unused: .docgen.yaml: var name` is a variable of the `vars` setting that no
 //     marker of a scanned page reads. The path is the config file of the run.
+//   - `unused: .docgen.yaml: repo name` is an entry of the `repos` setting that
+//     no marker of a scanned page reads.
 //   - `broken: page:line: target` is a link, image or reference definition of a
 //     scanned page that reaches nothing: a missing file, a path that leaves the
 //     repository, a missing anchor, or a label with no definition. Anchors follow
 //     the rules of GitHub. A path that starts with `/` is relative to the
-//     repository root. Links with a scheme are not fetched. Code and HTML blocks
-//     are text. Line numbers refer to the text that update writes.
+//     repository root. Links with a scheme are not fetched, other than a URL at
+//     the commit of an entry of `repos` that the run reads, which must reach a
+//     file of that checkout and its anchor. Code and HTML blocks are text. Line
+//     numbers refer to the text that update writes, so a link of the body of a
+//     `docgen:include` has the line of the page of the marker.
 //
 // A region mark with no pair, and a name twice in one file, are errors with path
 // and line.
@@ -1302,6 +1536,10 @@
 // versions that `go.mod` and `go.sum` pin. Set `GOPROXY=off` to forbid the network. `jobs`
 // adds `-p` to `GOFLAGS` and `tags` adds `-tags`, joined with the value of
 // `go env -w GOFLAGS`.
+//
+// `DOCGEN_OFFLINE=1` makes the repositories of the `repos` setting come from the
+// cache alone; see Remote repositories. git runs with your environment and
+// `GIT_TERMINAL_PROMPT=0`.
 //
 // `GOTMPDIR` is a new directory for each run, below docgen in the user cache
 // directory, so that builds are not on a tmpfs. docgen removes it at the end of
