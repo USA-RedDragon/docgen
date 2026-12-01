@@ -288,11 +288,18 @@ func (r rebase) target(l links.Link) (string, error) {
 	if strings.HasPrefix(p, "/") {
 		return l.Target, nil
 	}
+	return r.local(resolved, l.Target, suffix)
+}
+
+// local returns the path of the file resolved, the destination of the link
+// target, relative to the directory of the page of the marker, with suffix
+// after it.
+func (r rebase) local(resolved, target, suffix string) (string, error) {
 	rel, err := filepath.Rel(filepath.Dir(r.j.pg.path), resolved)
 	if err != nil {
 		return "", err
 	}
-	if strings.HasSuffix(p, "/") {
+	if p, _, _ := links.Split(target); strings.HasSuffix(p, "/") {
 		rel += "/"
 	}
 	return escapePath(filepath.ToSlash(rel)) + suffix, nil
@@ -304,6 +311,9 @@ func (r rebase) remote(o *origin, l links.Link, resolved, suffix string) (string
 	rel, err := filepath.Rel(r.j.mod.Root, resolved)
 	if err != nil || !filepath.IsLocal(rel) {
 		return "", fmt.Errorf("the link %s leaves repo %s", l.Target, o.name)
+	}
+	if local, ok := o.repo.MountPath(path.Clean(filepath.ToSlash(rel))); ok {
+		return r.local(filepath.Join(o.root, filepath.FromSlash(local)), l.Target, suffix)
 	}
 	if o.web == "" {
 		return "", fmt.Errorf("the link %s needs the web URL of repo %s; set web: of repos.%s in %s", l.Target, o.name, o.name, r.j.varsFile)

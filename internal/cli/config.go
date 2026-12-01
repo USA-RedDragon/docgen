@@ -43,11 +43,12 @@ type Config struct {
 // A Repo is an entry of the repos setting: a repository and the commit of it to
 // read.
 type Repo struct {
-	URL    string `name:"url" description:"git URL of the repository, or a path relative to the repository root"`
-	Ref    string `name:"ref" description:"tag or full commit SHA, a fixed pin"`
-	Branch string `name:"branch" description:"branch whose tip each run reads"`
-	Module string `name:"module" description:"directory of the Go module and Cargo workspace in the repository"`
-	Web    string `name:"web" description:"base URL of the repository on the web, in the layout of GitHub"`
+	URL    string            `name:"url" description:"git URL of the repository, or a path relative to the repository root"`
+	Ref    string            `name:"ref" description:"tag or full commit SHA, a fixed pin"`
+	Branch string            `name:"branch" description:"branch whose tip each run reads"`
+	Module string            `name:"module" description:"directory of the Go module and Cargo workspace in the repository"`
+	Web    string            `name:"web" description:"base URL of the repository on the web, in the layout of GitHub"`
+	Mount  map[string]string `name:"mount" description:"path in this repository of each path of the repository, a directory with / at its end, for the links of docgen:include"`
 }
 
 // remoteRepos returns the repos setting in the form of package remote.

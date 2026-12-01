@@ -164,6 +164,10 @@ func TestRepoNames(t *testing.T) {
 		{"repos:\n" + repoEntry("a", u.url(), "ref", "v1") + "    branch: main\n", marker, "repos: a: has both ref: and branch:; give one"},
 		{"repos:\n  a:\n    ref: v1\n", marker, "repos: a: url is required"},
 		{"repos:\n  a b:\n    url: x\n    ref: v1\n", marker, `repo name "a b" is not valid`},
+		{"repos:\n" + repoEntry("a", u.url(), "ref", "v1") + "    mount:\n      ../x/: x/\n", marker, `repos: a: mount: key "../x/" leaves the repository`},
+		{"repos:\n" + repoEntry("a", u.url(), "ref", "v1") + "    mount:\n      docs/: x.md\n", marker, "repos: a: mount: docs/ is a directory, so its value x.md must end in /"},
+		{"repos:\n" + repoEntry("a", u.url(), "ref", "v1") + "    mount:\n      docs/: x/\n      docs/: y/\n", marker, `mapping key "docs/" already defined`},
+		{"repos:\n" + repoEntry("a", u.url(), "ref", "v1") + "    mount:\n      docs: x\n      docs/: y/\n", marker, "repos: a: mount: keys docs and docs/ name one path; give one"},
 	} {
 		root := writeRepo(t, map[string]string{".docgen.yaml": c.config, "docs/p.md": c.page})
 		rc, log := docgenIn(t, root, t.TempDir(), "check")

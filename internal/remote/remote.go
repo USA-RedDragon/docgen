@@ -30,13 +30,15 @@ const OfflineEnv = "DOCGEN_OFFLINE"
 // relative to the repository root, and "" means the module setting of the
 // .docgen.yaml of that repository, or else the root. Web is the base URL of the
 // repository on the web in the layout of GitHub, and "" means the one of a
-// GitHub URL.
+// GitHub URL. Mount maps paths of the repository to paths of this one, for
+// the links of an included page (see MountPath).
 type Repo struct {
 	URL    string
 	Ref    string
 	Branch string
 	Module string
 	Web    string
+	Mount  map[string]string
 }
 
 var (
@@ -77,7 +79,7 @@ func (r Repo) Check() error {
 			return fmt.Errorf("web %s is not an http or https URL", r.Web)
 		}
 	}
-	return nil
+	return checkMount(r.Mount)
 }
 
 // WebBase returns the base URL of the repository on the web, with no slash at

@@ -20,11 +20,12 @@ import (
 )
 
 type repoShadow struct {
-	URL    *string `json:"url"    toml:"url"    yaml:"url"`
-	Ref    *string `json:"ref"    toml:"ref"    yaml:"ref"`
-	Branch *string `json:"branch" toml:"branch" yaml:"branch"`
-	Module *string `json:"module" toml:"module" yaml:"module"`
-	Web    *string `json:"web"    toml:"web"    yaml:"web"`
+	URL    *string            `json:"url"    toml:"url"    yaml:"url"`
+	Ref    *string            `json:"ref"    toml:"ref"    yaml:"ref"`
+	Branch *string            `json:"branch" toml:"branch" yaml:"branch"`
+	Module *string            `json:"module" toml:"module" yaml:"module"`
+	Web    *string            `json:"web"    toml:"web"    yaml:"web"`
+	Mount  *map[string]string `json:"mount"  toml:"mount"  yaml:"mount"`
 }
 
 type configShadow struct {
@@ -129,6 +130,10 @@ func (s *configShadow) applyTo(cfg *Config, _ string, set configulator.SetOrigin
 			if esh.Web != nil {
 				e.Web = *esh.Web
 				set(key+".web", configulator.LayerFile, file)
+			}
+			if esh.Mount != nil {
+				e.Mount = *esh.Mount
+				set(key+".mount", configulator.LayerFile, file)
 			}
 			out[k] = e
 		}
@@ -656,6 +661,41 @@ func (s *repoShadow) decodeJSON(dec *jsontext.Decoder, path string) error {
 				s.Web = &str
 			default:
 				return configJSONError(path+".web", v, fmt.Errorf("expected a string, got %v", v.Kind()))
+			}
+		case "mount":
+			if dec.PeekKind() == jsontext.KindNull {
+				if _, err := dec.ReadToken(); err != nil {
+					return err
+				}
+			} else {
+				open, err := dec.ReadToken()
+				if err != nil {
+					return err
+				}
+				if open.Kind() != jsontext.KindBeginObject {
+					return configJSONError(path+".mount", open, fmt.Errorf("expected an object, got %v", open.Kind()))
+				}
+				out := map[string]string{}
+				for dec.PeekKind() != jsontext.KindEndObject {
+					kt, err := dec.ReadToken()
+					if err != nil {
+						return err
+					}
+					key := kt.String()
+					v, err := dec.ReadToken()
+					if err != nil {
+						return err
+					}
+					if v.Kind() != jsontext.KindString {
+						return configJSONError(path+".mount"+"."+configQuoteKey(key), v, fmt.Errorf("expected a string, got %v", v.Kind()))
+					}
+					el := v.String()
+					out[key] = el
+				}
+				if _, err := dec.ReadToken(); err != nil {
+					return err
+				}
+				s.Mount = &out
 			}
 		default:
 			if reject, _ := json.GetOption(dec.Options(), json.RejectUnknownMembers); reject {

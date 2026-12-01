@@ -18,11 +18,12 @@ type copyFile struct {
 	Print *string           `yaml:"print"`
 	Vars  map[string]string `yaml:"vars"`
 	Repos map[string]struct {
-		URL    string `yaml:"url"`
-		Ref    string `yaml:"ref"`
-		Branch string `yaml:"branch"`
-		Module string `yaml:"module"`
-		Web    string `yaml:"web"`
+		URL    string            `yaml:"url"`
+		Ref    string            `yaml:"ref"`
+		Branch string            `yaml:"branch"`
+		Module string            `yaml:"module"`
+		Web    string            `yaml:"web"`
+		Mount  map[string]string `yaml:"mount"`
 	} `yaml:"repos"`
 	Offline any `yaml:"offline"`
 	Module  any `yaml:"module"`

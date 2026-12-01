@@ -107,6 +107,85 @@ func TestIncludeErrors(t *testing.T) {
 	wantIn(t, readPage(t, root, "docs/p.md"), "-->\n# Twice\n<!--")
 }
 
+// upstreamGuide is a guide of an upstream repository with a section whose links
+// go to pages that the including site publishes at other paths.
+const upstreamGuide = `# Setup
+
+## Go
+
+Text of the Go side.
+
+## Rust
+
+Set [rename](../reference/attributes.md#rename), see [the reference](../reference/) and [Go](#go), and read [the README](/README.md#up).
+
+![logo](../img/logo.png)
+`
+
+func TestIncludeMount(t *testing.T) {
+	t.Parallel()
+	u := newUpstream(t)
+	files := limFile("1")
+	files["README.md"] = "# Up\n"
+	files["docs/guides/setup.md"] = upstreamGuide
+	files["docs/reference/attributes.md"] = "# Attributes\n\n## Rename\n"
+	files["docs/img/logo.png"] = "png"
+	sha := u.commit(t, files, "v1.0.0")
+	entry := "repos:\n" + repoEntry("up", u.url(), "ref", "v1.0.0") +
+		"    mount:\n      docs/: site/\n      docs/reference/: site/reference/rust/\n      docs/img/logo.png: site/img/up-logo.png\n"
+	page := "# Guide\n\n## Go\n\nLocal.\n\n<!-- docgen:include repo=up file=docs/guides/setup.md section=Rust level=2 -->\n<!-- /docgen:include -->\n"
+	local := map[string]string{
+		"site/guides/setup.md":              page,
+		"site/reference/rust/attributes.md": "# Attributes\n\n## Rename\n",
+		"site/img/up-logo.png":              "png",
+	}
+	root := writeRepo(t, map[string]string{".docgen.yaml": entry + "    web: https://github.com/example/up\ndocs: site\n"})
+	writeTree(t, root, local)
+	cache := t.TempDir()
+	if rc, log := docgenIn(t, root, cache, "update"); rc != 0 {
+		t.Fatalf("rc %d, log:\n%s", rc, log)
+	}
+	want := "-->\n## Rust\n\nSet [rename](../reference/rust/attributes.md#rename), see [the reference](../reference/rust/) and " +
+		"[Go](setup.md#go), and read [the README](https://github.com/example/up/blob/" + sha + "/README.md#up).\n\n" +
+		"![logo](../img/up-logo.png)\n<!--"
+	wantIn(t, readPage(t, root, "site/guides/setup.md"), want)
+	if rc, log := docgenIn(t, root, cache, "check"); rc != 0 {
+		t.Fatalf("rc %d, log:\n%s", rc, log)
+	}
+
+	writeTree(t, root, map[string]string{"site/reference/rust/attributes.md": "# Attributes\n"})
+	if err := os.Remove(filepath.Join(root, "site", "img", "up-logo.png")); err != nil {
+		t.Fatal(err)
+	}
+	rc, log := docgenIn(t, root, cache, "check")
+	if rc != 1 {
+		t.Fatalf("rc %d, log:\n%s", rc, log)
+	}
+	wantIn(t, log, "broken: site/guides/setup.md:10: ../reference/rust/attributes.md#rename\n", "broken: site/guides/setup.md:12: ../img/up-logo.png\n", "docgen: 2 broken")
+}
+
+func TestIncludeMountNoWeb(t *testing.T) {
+	t.Parallel()
+	u := newUpstream(t)
+	files := limFile("1")
+	files["docs/guide.md"] = "# Guide\n\nSee [the API](api.md#calls) and [the limits](../lim/lim.go).\n"
+	files["docs/api.md"] = "# API\n\n## Calls\n"
+	u.commit(t, files, "v1.0.0")
+	config := "repos:\n" + repoEntry("up", u.url(), "ref", "v1.0.0") + "    mount:\n      docs/api.md: api/upstream.md\n"
+	page := "<!-- docgen:include repo=up file=docs/guide.md -->\n<!-- /docgen:include -->\n"
+	root := writeRepo(t, map[string]string{".docgen.yaml": config, "docs/p.md": page, "api/upstream.md": "# API\n\n## Calls\n"})
+	rc, log := docgenIn(t, root, t.TempDir(), "update")
+	if rc != 1 {
+		t.Fatalf("rc %d, log:\n%s", rc, log)
+	}
+	wantIn(t, log, "the link ../lim/lim.go needs the web URL of repo up")
+	writeTree(t, root, map[string]string{".docgen.yaml": config + "      lim/: lim/\n", "lim/lim.go": "package lim\n"})
+	if rc, log := docgenIn(t, root, t.TempDir(), "update"); rc != 0 {
+		t.Fatalf("rc %d, log:\n%s", rc, log)
+	}
+	wantIn(t, readPage(t, root, "docs/p.md"), "See [the API](../api/upstream.md#calls) and [the limits](../lim/lim.go).\n")
+}
+
 func TestIncludeLocal(t *testing.T) {
 	t.Parallel()
 	root := writeRepo(t, map[string]string{

@@ -153,7 +153,7 @@ func (g *Generator) remoteRun(ctx context.Context, w *pool, r *repoRun) {
 	inner.rust.features = g.rust.features
 	inner.level = g.level
 	inner.fetcher = g.fetcher
-	inner.origin = &origin{name: r.name, web: r.repo.WebBase(), sha: r.co.SHA}
+	inner.origin = &origin{name: r.name, web: r.repo.WebBase(), sha: r.co.SHA, repo: r.repo, root: g.mod.Root}
 	r.gen = inner
 	p := inner.newPlan()
 	for _, h := range r.handlers {
@@ -163,11 +163,14 @@ func (g *Generator) remoteRun(ctx context.Context, w *pool, r *repoRun) {
 }
 
 // An origin is the repository of a Generator for a checkout: the name of its
-// entry, the base URL of the repository on the web, and the commit.
+// entry, the base URL of the repository on the web, the commit, the entry
+// itself, and the root of the repository whose pages read the checkout.
 type origin struct {
 	name string
 	web  string
 	sha  string
+	repo remote.Repo
+	root string
 }
 
 // unusedRepos returns a line for each entry of the repos setting that no marker
