@@ -10,7 +10,7 @@ Add docgen to `.pre-commit-config.yaml` at the repository root:
 ```yaml
 repos:
   - repo: https://github.com/USA-RedDragon/docgen
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: docgen-check
       - id: docgen-update
@@ -33,7 +33,7 @@ The `docgen-check` and `docgen-update` hooks build docgen with Go, so pre-commit
 ```yaml
 repos:
   - repo: https://github.com/USA-RedDragon/docgen
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: docgen-check-system
       - id: docgen-update-system

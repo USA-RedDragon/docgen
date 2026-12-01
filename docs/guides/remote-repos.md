@@ -423,7 +423,7 @@ steps:
   - uses: actions/checkout@v7
   - name: Let git read the other repository
     run: git config --global url."https://x-access-token:${{ secrets.DOCS_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
-  - uses: USA-RedDragon/docgen@v0.1.0
+  - uses: USA-RedDragon/docgen@v0.2.0
 ```
 
 The `url` in `.docgen.yaml` stays `https://github.com/example/upstream`, and git adds the token. A deploy key works too. Add the private key as a secret, load it with `webfactory/ssh-agent`, and give the entry a `git@github.com:example/upstream.git` URL.
