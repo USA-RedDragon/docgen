@@ -441,7 +441,7 @@ func TestGoCommandLimit(t *testing.T) {
 	for i := range 16 {
 		name := fmt.Sprintf("e%d", i)
 		files["examples/"+name+"/main.go"] = "package main\n\nfunc main() {}\n"
-		fmt.Fprintf(&page, "<!-- docgen:output cmd=examples/%s -->\n<!-- /docgen:output -->\n", name)
+		fmt.Fprintf(&page, "<!-- docgen:output cmd=examples/%s empty=true -->\n<!-- /docgen:output -->\n", name)
 	}
 	files["docs/q.md"] = page.String()
 	root := pageRepo(t, files)

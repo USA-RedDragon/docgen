@@ -311,6 +311,6 @@ func TestReferencesThatExist(t *testing.T) {
 		referencePair("doc pkg=p section=Last")+
 		referencePair("doc pkg=p name=Conf.Do section=Other")+
 		referencePair("output test=p.Example")+
-		referencePair("output exec=true"))
+		referencePair("output exec=true empty=true"))
 	wantIn(t, got, "one\n\nthree", "two", "text", "The text.", "The end.", "More text.")
 }

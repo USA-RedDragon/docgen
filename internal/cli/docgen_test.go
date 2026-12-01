@@ -274,7 +274,7 @@ func TestDocgenNestedRunIsSilent(t *testing.T) {
 	t.Parallel()
 	root := outerRepo(t, nestedMarker("root=testdata/sample page=docs/a.md"), map[string]string{
 		"go.mod":              sampleMod,
-		"docs/a.md":           "<!-- docgen:output cmd=examples/hi --><!-- /docgen:output -->\n<!-- docgen:code file=x.txt lines=1-1 -->\n<!-- /docgen:code -->\n",
+		"docs/a.md":           "<!-- docgen:output cmd=examples/hi empty=true --><!-- /docgen:output -->\n<!-- docgen:code file=x.txt lines=1-1 -->\n<!-- /docgen:code -->\n",
 		"x.txt":               "x\n",
 		"examples/hi/main.go": "package main\n\nfunc main() {\n\tprintln(\"hi\")\n}\n",
 	})
@@ -289,7 +289,7 @@ func TestDocgenNestedRunIsSilent(t *testing.T) {
 func counting(file string) map[string]string {
 	return map[string]string{
 		"go.mod":    sampleMod,
-		"docs/a.md": "<!-- docgen:output cmd=examples/count --><!-- /docgen:output -->\n",
+		"docs/a.md": "<!-- docgen:output cmd=examples/count empty=true --><!-- /docgen:output -->\n",
 		"docs/b.md": "Other\n",
 		"examples/count/main.go": fmt.Sprintf(`package main
 
