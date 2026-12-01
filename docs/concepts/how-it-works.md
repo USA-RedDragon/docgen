@@ -122,6 +122,8 @@ For Go:
 <!-- docgen:doc pkg=. section=Environment -->
 docgen runs go with your environment, so `GOPROXY`, `GOWORK` and `GOFLAGS` work as they do for any go command. The go command downloads missing modules at the versions that `go.mod` and `go.sum` pin. Set `GOPROXY=off` to forbid the network. `jobs` adds `-p` to `GOFLAGS` and `tags` adds `-tags`, joined with the value of `go env -w GOFLAGS`.
 
+`DOCGEN_OFFLINE=1` makes the repositories of the `repos` setting come from the cache alone; see Remote repositories. git runs with your environment and `GIT_TERMINAL_PROMPT=0`.
+
 `GOTMPDIR` is a new directory for each run, below docgen in the user cache directory, so that builds are not on a tmpfs. docgen removes it at the end of the run, also after an interrupt, so a go command that the interrupt ends leaves no build directory.
 <!-- /docgen:doc -->
 

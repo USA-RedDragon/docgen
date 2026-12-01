@@ -1028,12 +1028,15 @@ func TestStatesBoxListsTheDiagram(t *testing.T) {
 		{"internal/cli/testdata/rust", "docs/states/states-lamp-lamp.svg"},
 		{"internal/cli/testdata/rust", "docs/states/door-events.svg"},
 	}
+	remoteDiagrams := []diagram{{"internal/cli/testdata/remote", "docs/states/machine-lamp.svg"}}
 	for _, c := range []struct {
 		page, out string
 		diagrams  []diagram
+		editors   int
+		images    []string
 	}{
-		{"docs/guides/state-machines.md", "guides/state-machines.html", append(slices.Clone(goDiagrams), rustDiagrams...)},
-		{"docs/reference/markers.md", "reference/markers.html", goDiagrams},
+		{"docs/guides/state-machines.md", "guides/state-machines.html", append(slices.Clone(goDiagrams), rustDiagrams...), 4, nil},
+		{"docs/reference/markers.md", "reference/markers.html", append(slices.Clone(goDiagrams), remoteDiagrams...), 62, []string{"internal/cli/testdata/remote/docs/shared/img/diagram.svg"}},
 	} {
 		t.Run(c.page, func(t *testing.T) {
 			t.Parallel()
@@ -1050,6 +1053,13 @@ func TestStatesBoxListsTheDiagram(t *testing.T) {
 				}
 				writeRepoFile(t, root, file, string(svg))
 			}
+			for _, file := range c.images {
+				b, err := os.ReadFile(filepath.Join("../..", file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeRepoFile(t, root, file, string(b))
+			}
 			writeRepoFile(t, root, "docs/nav.md", "- [Home](../README.md)\n- [Page]("+strings.TrimPrefix(c.page, "docs/")+")\n")
 			writeRepoFile(t, root, c.page, string(text))
 			got := buildPage(t, root, nil, c.out)
@@ -1060,6 +1070,9 @@ func TestStatesBoxListsTheDiagram(t *testing.T) {
 				}
 				exists(t, filepath.Join(root, "artifacts/docs-site", filepath.Dir(c.out), src))
 				contains(t, got, `<img src="`+src+`"`)
+			}
+			if n := strings.Count(got, `class="editor"`); n != c.editors {
+				t.Errorf("%d editor blocks, want %d", n, c.editors)
 			}
 		})
 	}
