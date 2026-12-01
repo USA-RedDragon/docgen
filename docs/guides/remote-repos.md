@@ -418,6 +418,7 @@ Never put a token in `url`, since `.docgen.yaml` is committed. A message shows a
 
 On a CI runner, `actions/checkout` gives access to your repository only, not to another private one. Set a git credential before docgen runs. Use a fine-grained token with `contents: read` on the other repository, and store it as a secret:
 
+<!-- docgen:text text="steps:\n  - uses: actions/checkout@v7\n  - name: Let git read the other repository\n    run: git config --global url.\"https://x-access-token:${{{{ secrets.DOCS_READ_TOKEN }}@github.com/\".insteadOf \"https://github.com/\"\n  - uses: USA-RedDragon/docgen@{version}" code=yaml -->
 ```yaml
 steps:
   - uses: actions/checkout@v7
@@ -425,6 +426,7 @@ steps:
     run: git config --global url."https://x-access-token:${{ secrets.DOCS_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
   - uses: USA-RedDragon/docgen@v0.2.0
 ```
+<!-- /docgen:text -->
 
 The `url` in `.docgen.yaml` stays `https://github.com/example/upstream`, and git adds the token. A deploy key works too. Add the private key as a secret, load it with `webfactory/ssh-agent`, and give the entry a `git@github.com:example/upstream.git` URL.
 
