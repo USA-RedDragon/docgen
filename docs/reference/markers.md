@@ -2512,17 +2512,25 @@ Transitions seen in tests:
 ### docgen:doc
 
 <!-- docgen:doc pkg=. section="docgen:doc" -->
-A doc comment as Markdown: the package doc, or the doc of a type, func, method (`Type.Method`), const or var, or one `# heading` section of it.
+A doc comment as Markdown: the package doc, or the doc of a type, func, method (`Type.Method`), struct field (`Type.Field`), const or var, or one `# heading` section of it.
 
 	docgen:doc pkg=<path> [name=<Name>] [section=<heading>] [repo=<name>]
 
 A `pkg=` that names a directory outside the module, such as a tool with a `go.mod` of its own, is the package doc of that directory. Its path is relative to the repository root. A name with no doc comment and a `section=` with no text are errors. Text in backticks in a doc comment is a code span.
 
+The doc of a field is the comment above it, or else the comment at the end of its line, as for `docgen:config`. A field of a line with two names, such as `Low, High int`, has the comment of that line. `name=Type.Field` is a field of the struct that the declaration of `Type` writes, exported or not, and an embedded field by the name of its type, such as `Type.Base`. A promoted field, one of an embedded struct, is not a name of `Type`: the error names the type that declares it, such as `give name=Base.Volts`, and that name works. A name that is a field and also a method of the type, such as a field next to the method of an embedded type, is an error that names both. A type with no such field or method is an error that lists its fields and its methods.
+
 For a Rust crate:
 
 	docgen:doc crate=<package> [name=<path>] [section=<heading>] [repo=<name>]
 
-With no `name=`, it is the crate doc: the `//!` comments of the crate root. `name=` is an item or a module (see Rust crates). The doc of a module is the `///` above its `mod` line and then the `//!` at the top of its file. `#[doc = "..."]` and `#[doc = include_str!("file")]` count. On the page:
+With no `name=`, it is the crate doc: the `//!` comments of the crate root. `name=` is an item or a module (see Rust crates), or a member of a type:
+
+  - `Type::field` is a field of a struct, such as `server::Server::port`. A field of a tuple struct has its index as its name, such as `Port::0`.
+  - `Type::Variant` is a variant of an enum, such as `errors::Error::Read`.
+  - `Type::Variant::field` is a field of a variant, such as `errors::Error::Read::path`, or `Error::Limit::0` for a tuple variant.
+
+`Type` follows `use` declarations, as an item does. A name that is both an associated item and a member, such as a method `Config::new` and a field `new`, is an error that names both. A struct with no such field, an enum with no such variant and a variant with no such field are errors that list the fields or the variants. The doc of a module is the `///` above its `mod` line and then the `//!` at the top of its file. `#[doc = "..."]` and `#[doc = include_str!("file")]` count. On the page:
 
   - A heading moves down two levels, so `#` is `###` and `##` is `####`.
   - A code block with no language, or with only rustdoc words such as `no_run`, is a `rust` block, with no hidden `# ` lines.
@@ -2628,6 +2636,207 @@ A Lamp blinks at these rates:
 
   - slow, every [DefaultWait](https://pkg.go.dev/github.com/USA-RedDragon/docgen/v2/machine#DefaultWait)
   - fast, every period
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### The doc comment of a struct field, with `name=Type.Field`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=Config raw=true -->
+```go
+// Config configures NewLamp.
+type Config struct {
+	// Wait is how long the Lamp stays on. 0 means DefaultWait.
+	Wait time.Duration
+	// Tries is the number of blinks. 0 means 1, and it is at most MaxTries.
+	Tries int
+	// Name is a label.
+	Name string
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-doc-field.md -->
+#### Before
+
+```
+# Tries
+
+<!-- docgen:doc pkg=machine name=Config.Tries -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Tries
+
+<!-- docgen:doc pkg=machine name=Config.Tries -->
+Tries is the number of blinks. 0 means 1, and it is at most MaxTries.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### The doc of a Rust struct field, with `crate=` and `name=Type::field`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/cfg-app/src/server.rs symbol=Server raw=true -->
+```rust
+/// The settings of a server.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct Server {
+    /// The host name to listen on.
+    pub host: String,
+    /// The port to listen on.
+    pub port: u16,
+    /// How long a request can take. 0 means no limit.
+    pub request_timeout: Duration,
+    /// The most connections at once, in one number | or two.
+    #[serde(rename = "max-conns")]
+    pub max_connections: usize,
+    /// The TLS settings.
+    pub tls: Tls,
+    /// Extra response headers.
+    #[serde(default)]
+    pub headers: Vec<String>,
+    /// How many times a failed request is tried again.
+    #[serde(default = "default_retries")]
+    pub retries: u32,
+    /// The log file, if any. By default there is none.
+    pub log_file: Option<String>,
+    /// A value that the server fills in.
+    #[serde(skip)]
+    pub cache: Vec<u8>,
+    note: String,
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-doc-field.md -->
+#### Before
+
+```
+# Port
+
+<!-- docgen:doc crate=cfg-app name=server::Server::port -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Port
+
+<!-- docgen:doc crate=cfg-app name=server::Server::port -->
+The port to listen on.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### The doc of a Rust enum variant, with `crate=` and `name=Type::Variant`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/src/errors.rs symbol=Error raw=true -->
+```rust
+/// An error of the app.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// A file could not be read.
+    #[error("read {path}: {source}")]
+    Read {
+        /// The path of the file.
+        path: String,
+        source: std::io::Error,
+    },
+    /// A number in the config is not valid. The line holds the number.
+    #[error("line {line}: bad number")]
+    Number {
+        line: usize,
+        #[source]
+        cause: ParseIntError,
+    },
+    /// The job count is out of range.
+    #[error(transparent)]
+    Limit(#[from] crate::limits::LimitError),
+    /// The app has no jobs | none at all.
+    #[error("no jobs")]
+    NoJobs,
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-doc-variant.md -->
+#### Before
+
+```
+# Read
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Read
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read -->
+A file could not be read.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### The doc of a field of a Rust enum variant, with `crate=` and `name=Type::Variant::field`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/src/errors.rs symbol=Error raw=true -->
+```rust
+/// An error of the app.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// A file could not be read.
+    #[error("read {path}: {source}")]
+    Read {
+        /// The path of the file.
+        path: String,
+        source: std::io::Error,
+    },
+    /// A number in the config is not valid. The line holds the number.
+    #[error("line {line}: bad number")]
+    Number {
+        line: usize,
+        #[source]
+        cause: ParseIntError,
+    },
+    /// The job count is out of range.
+    #[error(transparent)]
+    Limit(#[from] crate::limits::LimitError),
+    /// The app has no jobs | none at all.
+    #[error("no jobs")]
+    NoJobs,
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-doc-variant-field.md -->
+#### Before
+
+```
+# Path
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read::path -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Path
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read::path -->
+The path of the file.
 <!-- /docgen:doc -->
 ```
 <!-- /docgen:docgen -->
@@ -3480,9 +3689,10 @@ The links and images of the body work from the page of the marker:
   - A link to a heading of the body, such as `#configure`, goes to that heading in the page of the marker, with the anchor that the heading has there. When the page has a heading of the same text before it, the anchor has a number, such as `#configure-1`.
   - A relative link of a page of this repository is relative to the directory of the page of the marker, such as `../guide/img/a.png`. A path that starts with `/` stays as it is.
   - A relative link of a page of another repository, and a link to an anchor of the source page outside the body, is a URL of the file at the commit of the ref: `<web>/blob/<sha>/<path>`, and `<web>/raw/<sha>/<path>` for an image, so that it renders. `<web>` is the `web` of the entry, or the page of a GitHub URL. Such a link of an entry with no `web` is an error.
+  - A relative link or image of a page of another repository to a path under a key of the `mount` of the entry goes to the page that this repository has for it instead: the key, the longest that holds the path, becomes its value, and the link is relative to the directory of the page of the marker, as for a page of this repository, with its anchor. With `mount: {docs/reference/: site/reference/rust/}`, a link `../reference/attributes.md#rename` of `docs/guides/setup.md` that a page `site/guides/setup.md` includes is `../reference/rust/attributes.md#rename`. A path under no key is a URL at the commit, as above, so an entry whose links all map needs no `web`.
   - A link with a scheme, an autolink and a link in an HTML tag stay as they are.
 
-check reads the links of the body as links of the page of the marker, with its line numbers. A URL at the commit of an entry must reach a file of that checkout, and its anchor, as a local link must.
+check reads the links of the body as links of the page of the marker, with its line numbers. A URL at the commit of an entry must reach a file of that checkout, and its anchor, as a local link must. A link that `mount` maps is a local link: the file of this repository must exist, and so must its anchor.
 
 These are errors, with the page and line of the marker:
 
@@ -3606,15 +3816,15 @@ See [the guides](docs/machines/).
 <!-- docgen:include repo=upstream file=README.md section=Install -->
 ### Install
 
-Run [the install script](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/README.md#usage).
+Run [the install script](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/README.md#usage).
 
-![The logo](https://github.com/example/upstream/raw/bd01ec4f2bad672f15222a2f137de246ba99a70b/docs/logo.svg)
+![The logo](https://github.com/example/upstream/raw/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/docs/logo.svg)
 
 A lamp waits `250ms` before it starts.
 
 #### Configure
 
-The fields are in [the config of the lamp](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/v2/machine/machine.go).
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/v2/machine/machine.go).
 <!-- /docgen:include -->
 ```
 <!-- /docgen:docgen -->
@@ -3665,7 +3875,7 @@ Each release passes [the checks](#checks) and the [lamp test](../../upstream/REA
 <!-- docgen:include repo=upstream file=README.md section=Configure level=2 -->
 ## Configure
 
-The fields are in [the config of the lamp](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/v2/machine/machine.go).
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/v2/machine/machine.go).
 <!-- /docgen:include -->
 
 <!-- docgen:include file=docs/shared/notes.md section=Checks level=4 -->
@@ -3674,6 +3884,57 @@ The fields are in [the config of the lamp](https://github.com/example/upstream/b
 Each release passes [the checks](#checks) and the [lamp test](../upstream/README.md).
 
 ![The diagram](shared/img/diagram.svg)
+<!-- /docgen:include -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### A link of another repository to a page of this one, with `mount:`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-mount -->
+```yaml
+upstream-mount:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+  mount:
+    docs/reference/: docs/reference/upstream/
+    docs/logo.svg: docs/shared/img/logo.svg
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/upstream/docs/guides/rust.md -->
+```
+# Rust
+
+## Attributes
+
+Each field takes [the attributes](../reference/attributes.md#rename). The lamp reads them in [its config](../../v2/machine/machine.go).
+
+![The logo](../logo.svg)
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/include-mount.md -->
+#### Before
+
+```
+# Fork
+
+<!-- docgen:include repo=upstream-mount file=docs/guides/rust.md section=Attributes -->
+<!-- /docgen:include -->
+```
+
+#### After
+
+```
+# Fork
+
+<!-- docgen:include repo=upstream-mount file=docs/guides/rust.md section=Attributes -->
+## Attributes
+
+Each field takes [the attributes](reference/upstream/attributes.md#rename). The lamp reads them in [its config](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/v2/machine/machine.go).
+
+![The logo](shared/img/logo.svg)
 <!-- /docgen:include -->
 ```
 <!-- /docgen:docgen -->
@@ -3703,6 +3964,7 @@ A name has letters, digits, `_` and `-`. The keys of an entry:
   - `branch` is a branch, whose tip each run reads. An entry has one of `ref` and `branch`. A tag and a branch can have one name, and the two behave in different ways in CI, so the key states which one it is and docgen never guesses.
   - `module` is the directory of the Go module and of the Cargo workspace in that repository. With none, it is the `module` of the `.docgen.yaml` at the root of that repository, or else its root. It is a key of the entry and not an argument of the marker, since each marker of one repository uses the same one. For a Go module and a Cargo workspace in two directories, give two entries with the same `url` and `ref` and another `module`; the run fetches the commit once.
   - `web` is the base URL of the repository on the web, in the layout of GitHub, for the links of `docgen:include`. A GitHub URL gives it with no `web`.
+  - `mount` maps paths of that repository to paths of this one, for the links of `docgen:include` (see docgen:include). Each key and value is relative to the root of its repository: a directory with a `/` at its end, such as `docs/reference/: site/reference/rust/`, or a file, such as `README.md: site/upstream.md`. A directory maps to a directory and a file to a file. The longest key that holds a path wins. These are errors: an empty path, an absolute path, a path with a `\`, the root itself, a path with `..` that leaves the repository, a path that is not clean such as `./docs/` or `docs//a/` (the error gives the clean form), a directory key with a file value or the other way round, and two keys of one path such as `docs` and `docs/`. YAML has no two equal keys in one map, so such a file is an error of the config file.
 
 `repo=` works on `docgen:output`, `docgen:code`, `docgen:config`, `docgen:configulator`, `docgen:const`, `docgen:errors`, `docgen:states`, `docgen:doc`, `docgen:gomod`, `docgen:cargo`, `docgen:crates`, `docgen:usage`, `docgen:docgen` and `docgen:include`. On `docgen:var` and `docgen:text` it is an error, since a variable comes from the `vars` of this repository. A name that is not in `repos` is an error that lists the names.
 
@@ -3751,7 +4013,7 @@ upstream:
 ```yaml
 upstream-sha:
   url: upstream.bundle
-  ref: bd01ec4f2bad672f15222a2f137de246ba99a70b
+  ref: 9a11d1d6a3ea0a821edc1117aa82a21f8b31e829
   web: https://github.com/example/upstream
 ```
 <!-- /docgen:code -->

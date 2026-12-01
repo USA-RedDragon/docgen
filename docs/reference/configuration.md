@@ -20,6 +20,7 @@ The settings of `docgen`, with the key in `.docgen.yaml`, the environment variab
 | `repos.<key>.branch`  | string         |         | —                            | —                       | branch whose tip each run reads                                                                 |
 | `repos.<key>.module`  | string         |         | —                            | —                       | directory of the Go module and Cargo workspace in the repository                                |
 | `repos.<key>.web`     | string         |         | —                            | —                       | base URL of the repository on the web, in the layout of GitHub                                  |
+| `repos.<key>.mount`   | map of string  |         | —                            | —                       | paths of the repository by the paths of this one that docgen:include links go to                |
 | `offline`             | boolean        |         | `DOCGEN_OFFLINE`             | `--offline`             | read the repos from the cache alone, with no network                                            |
 | `features`            | string         |         | `DOCGEN_FEATURES`            | `--features`            | comma-separated Cargo features of each cargo command, as feature or crate/feature               |
 | `all-features`        | boolean        |         | `DOCGEN_ALL_FEATURES`        | `--all-features`        | enable every feature of each crate that a cargo command builds                                  |
@@ -31,7 +32,7 @@ The settings of `docgen`, with the key in `.docgen.yaml`, the environment variab
 - `jobs` is the `-p` of each go command, and the `CARGO_BUILD_JOBS` of each cargo command, an integer up to <!-- docgen:const pkg=internal/cli name=maxJobs -->`1024`<!-- /docgen:const -->. 0 adds no `-p`. At most <!-- docgen:const pkg=internal/gen name=maxCommands -->`8`<!-- /docgen:const --> go commands run at once for any value. Use it to limit a small CI runner.
 - `tags` holds letters, digits, `_` and `.`, separated by commas. A `-tags` in `GOFLAGS` also applies.
 - `features` is a list of Cargo features, separated by commas or white space, for each cargo command of a Rust marker. An entry is a feature, which applies to each crate that has it, or `crate/feature`, which applies to one crate. An unknown crate or feature is an error that lists the choices. `all-features` and `no-default-features` are `true` or `false`. A Rust marker can replace each of them with `features=`, `allfeatures=` or `nodefaultfeatures=`. See [Cargo features](markers.md#cargo-features).
-- `repos` names the other repositories that markers with `repo=` read, each with `url`, and `ref` or `branch`, and optionally `module` and `web`. It is a setting of the file only. See [Remote repositories](markers.md#remote-repositories) and [Quote another repository](../guides/remote-repos.md).
+- `repos` names the other repositories that markers with `repo=` read, each with `url`, and `ref` or `branch`, and optionally `module`, `web` and `mount`. It is a setting of the file only. `mount` maps paths of that repository, a directory with `/` at its end or a file, to the paths of this repository that publish them, so that a link of a page that [`docgen:include`](markers.md#docgeninclude) copies goes to the page here and not to the web. The longest key that holds a path wins, and a path under no key is a URL at the commit. See [Remote repositories](markers.md#remote-repositories) and [Quote another repository](../guides/remote-repos.md).
 - `offline` is `true` or `false`, and the default is `false`. With `true`, the repositories of `repos` come from the cache alone. `DOCGEN_OFFLINE=1` and the `-offline` flag set it too.
 - `print` is the `print=` of each marker with no `print=`: `go`, `raw` or `config`. With `raw`, these markers run no code. For each value, see [`docgen:const`](markers.md#docgenconst).
 - `depth` is at most <!-- docgen:const pkg=internal/cli name=maxDepth -->`8`<!-- /docgen:const -->.
@@ -51,7 +52,7 @@ vars:
   version: v1.2.3
 ```
 
-Pages that quote another repository, with a tag, a branch and a second entry for a Cargo workspace:
+Pages that quote another repository, with a tag, a branch, a second entry for a Cargo workspace, and an entry whose included reference pages this site publishes under `docs/reference/rust/`:
 
 ```yaml
 repos:
@@ -65,6 +66,12 @@ repos:
     url: https://github.com/example/upstream
     ref: v1.2.3
     module: crates
+  upstream-docs:
+    url: https://github.com/example/upstream-rs
+    ref: v1.2.3
+    mount:
+      docs/reference/: docs/reference/rust/
+      README.md: docs/rust.md
 offline: false
 ```
 

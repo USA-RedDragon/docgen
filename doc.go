@@ -832,7 +832,8 @@
 // # docgen:doc
 //
 // A doc comment as Markdown: the package doc, or the doc of a type, func, method
-// (`Type.Method`), const or var, or one `# heading` section of it.
+// (`Type.Method`), struct field (`Type.Field`), const or var, or one `# heading`
+// section of it.
 //
 //	docgen:doc pkg=<path> [name=<Name>] [section=<heading>] [repo=<name>]
 //
@@ -841,12 +842,35 @@
 // repository root. A name with no doc comment and a `section=` with no text are
 // errors. Text in backticks in a doc comment is a code span.
 //
+// The doc of a field is the comment above it, or else the comment at the end of
+// its line, as for `docgen:config`. A field of a line with two names, such as
+// `Low, High int`, has the comment of that line. `name=Type.Field` is a field of
+// the struct that the declaration of `Type` writes, exported or not, and an
+// embedded field by the name of its type, such as `Type.Base`. A promoted field,
+// one of an embedded struct, is not a name of `Type`: the error names the type
+// that declares it, such as `give name=Base.Volts`, and that name works. A name
+// that is a field and also a method of the type, such as a field next to the
+// method of an embedded type, is an error that names both. A type with no such
+// field or method is an error that lists its fields and its methods.
+//
 // For a Rust crate:
 //
 //	docgen:doc crate=<package> [name=<path>] [section=<heading>] [repo=<name>]
 //
 // With no `name=`, it is the crate doc: the `//!` comments of the crate root.
-// `name=` is an item or a module (see Rust crates). The doc of a module is the
+// `name=` is an item or a module (see Rust crates), or a member of a type:
+//
+//   - `Type::field` is a field of a struct, such as `server::Server::port`. A
+//     field of a tuple struct has its index as its name, such as `Port::0`.
+//   - `Type::Variant` is a variant of an enum, such as `errors::Error::Read`.
+//   - `Type::Variant::field` is a field of a variant, such as
+//     `errors::Error::Read::path`, or `Error::Limit::0` for a tuple variant.
+//
+// `Type` follows `use` declarations, as an item does. A name that is both an
+// associated item and a member, such as a method `Config::new` and a field
+// `new`, is an error that names both. A struct with no such field, an enum with
+// no such variant and a variant with no such field are errors that list the
+// fields or the variants. The doc of a module is the
 // `///` above its `mod` line and then the `//!` at the top of its file.
 // `#[doc = "..."]` and `#[doc = include_str!("file")]` count. On the page:
 //
@@ -1114,12 +1138,23 @@
 //     the ref: `<web>/blob/<sha>/<path>`, and `<web>/raw/<sha>/<path>` for an
 //     image, so that it renders. `<web>` is the `web` of the entry, or the page
 //     of a GitHub URL. Such a link of an entry with no `web` is an error.
+//   - A relative link or image of a page of another repository to a path under
+//     a key of the `mount` of the entry goes to the page that this repository
+//     has for it instead: the key, the longest that holds the path, becomes its
+//     value, and the link is relative to the directory of the page of the
+//     marker, as for a page of this repository, with its anchor. With
+//     `mount: {docs/reference/: site/reference/rust/}`, a link
+//     `../reference/attributes.md#rename` of `docs/guides/setup.md` that a
+//     page `site/guides/setup.md` includes is
+//     `../reference/rust/attributes.md#rename`. A path under no key is a URL
+//     at the commit, as above, so an entry whose links all map needs no `web`.
 //   - A link with a scheme, an autolink and a link in an HTML tag stay as they
 //     are.
 //
 // check reads the links of the body as links of the page of the marker, with its
 // line numbers. A URL at the commit of an entry must reach a file of that
-// checkout, and its anchor, as a local link must.
+// checkout, and its anchor, as a local link must. A link that `mount` maps is a
+// local link: the file of this repository must exist, and so must its anchor.
 //
 // These are errors, with the page and line of the marker:
 //
@@ -1171,6 +1206,18 @@
 //   - `web` is the base URL of the repository on the web, in the layout of
 //     GitHub, for the links of `docgen:include`. A GitHub URL gives it with no
 //     `web`.
+//   - `mount` maps paths of that repository to paths of this one, for the links
+//     of `docgen:include` (see docgen:include). Each key and value is relative to
+//     the root of its repository: a directory with a `/` at its end, such as
+//     `docs/reference/: site/reference/rust/`, or a file, such as
+//     `README.md: site/upstream.md`. A directory maps to a directory and a file
+//     to a file. The longest key that holds a path wins. These are errors: an
+//     empty path, an absolute path, a path with a `\`, the root itself, a path
+//     with `..` that leaves the repository, a path that is not clean such as
+//     `./docs/` or `docs//a/` (the error gives the clean form), a directory key
+//     with a file value or the other way round, and two keys of one path such
+//     as `docs` and `docs/`. YAML has no two equal keys in one map, so such a
+//     file is an error of the config file.
 //
 // `repo=` works on `docgen:output`, `docgen:code`, `docgen:config`,
 // `docgen:configulator`, `docgen:const`, `docgen:errors`, `docgen:states`,

@@ -48,7 +48,7 @@ type Repo struct {
 	Branch string            `name:"branch" description:"branch whose tip each run reads"`
 	Module string            `name:"module" description:"directory of the Go module and Cargo workspace in the repository"`
 	Web    string            `name:"web" description:"base URL of the repository on the web, in the layout of GitHub"`
-	Mount  map[string]string `name:"mount" description:"path in this repository of each path of the repository, a directory with / at its end, for the links of docgen:include"`
+	Mount  map[string]string `name:"mount" description:"paths of the repository by the paths of this one that docgen:include links go to"`
 }
 
 // remoteRepos returns the repos setting in the form of package remote.

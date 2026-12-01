@@ -39,6 +39,46 @@ Start turns the Lamp on. It returns ErrBusy while the Lamp is on.
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
+For a field of a struct, give `name=Type.Field`. The doc is the comment above the field, or else the comment at the end of its line:
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/machine/machine.go symbol=Config raw=true -->
+```go
+// Config configures NewLamp.
+type Config struct {
+	// Wait is how long the Lamp stays on. 0 means DefaultWait.
+	Wait time.Duration
+	// Tries is the number of blinks. 0 means 1, and it is at most MaxTries.
+	Tries int
+	// Name is a label.
+	Name string
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-doc-field.md -->
+#### Before
+
+```
+# Tries
+
+<!-- docgen:doc pkg=machine name=Config.Tries -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Tries
+
+<!-- docgen:doc pkg=machine name=Config.Tries -->
+Tries is the number of blinks. 0 means 1, and it is at most MaxTries.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+A promoted field, one of an embedded struct, is not a field of the outer type: name the type that declares it, as the error says. A name of both a field and a method is an error.
+
 For the package doc or one section of it, leave out `name=` or add `section=`:
 
 <!-- site:editor -->
@@ -245,3 +285,139 @@ The most values that a store holds, as [`MAX_KEYS`](https://docs.rs/err-store/la
 <!-- /site:editor -->
 
 For the URL of each kind of item, see [Rust links](../reference/markers.md#rust-links).
+
+### Fields and variants
+
+`name=` also takes a member of a type: `Type::field` for a field of a struct, `Type::Variant` for a variant of an enum, and `Type::Variant::field` for a field of a variant. A tuple field has its index as its name, such as `Port::0`.
+
+#### A struct field
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/cfg-app/src/server.rs symbol=Server raw=true -->
+```rust
+/// The settings of a server.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct Server {
+    /// The host name to listen on.
+    pub host: String,
+    /// The port to listen on.
+    pub port: u16,
+    /// How long a request can take. 0 means no limit.
+    pub request_timeout: Duration,
+    /// The most connections at once, in one number | or two.
+    #[serde(rename = "max-conns")]
+    pub max_connections: usize,
+    /// The TLS settings.
+    pub tls: Tls,
+    /// Extra response headers.
+    #[serde(default)]
+    pub headers: Vec<String>,
+    /// How many times a failed request is tried again.
+    #[serde(default = "default_retries")]
+    pub retries: u32,
+    /// The log file, if any. By default there is none.
+    pub log_file: Option<String>,
+    /// A value that the server fills in.
+    #[serde(skip)]
+    pub cache: Vec<u8>,
+    note: String,
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-doc-field.md -->
+#### Before
+
+```
+# Port
+
+<!-- docgen:doc crate=cfg-app name=server::Server::port -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Port
+
+<!-- docgen:doc crate=cfg-app name=server::Server::port -->
+The port to listen on.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### An enum variant and a field of it
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/core-a/src/errors.rs symbol=Error raw=true -->
+```rust
+/// An error of the app.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// A file could not be read.
+    #[error("read {path}: {source}")]
+    Read {
+        /// The path of the file.
+        path: String,
+        source: std::io::Error,
+    },
+    /// A number in the config is not valid. The line holds the number.
+    #[error("line {line}: bad number")]
+    Number {
+        line: usize,
+        #[source]
+        cause: ParseIntError,
+    },
+    /// The job count is out of range.
+    #[error(transparent)]
+    Limit(#[from] crate::limits::LimitError),
+    /// The app has no jobs | none at all.
+    #[error("no jobs")]
+    NoJobs,
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-doc-variant.md -->
+#### Before
+
+```
+# Read
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Read
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read -->
+A file could not be read.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-doc-variant-field.md -->
+#### Before
+
+```
+# Path
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read::path -->
+<!-- /docgen:doc -->
+```
+
+#### After
+
+```
+# Path
+
+<!-- docgen:doc crate=core-a name=errors::Error::Read::path -->
+The path of the file.
+<!-- /docgen:doc -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+A name with no such field or variant is an error that lists the fields or the variants of the type. A name of both an associated item and a member, such as a method `new` and a field `new`, is an error that names both.

@@ -114,15 +114,15 @@ See [the guides](docs/machines/).
 <!-- docgen:include repo=upstream file=README.md section=Install -->
 ### Install
 
-Run [the install script](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/README.md#usage).
+Run [the install script](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/README.md#usage).
 
-![The logo](https://github.com/example/upstream/raw/bd01ec4f2bad672f15222a2f137de246ba99a70b/docs/logo.svg)
+![The logo](https://github.com/example/upstream/raw/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/docs/logo.svg)
 
 A lamp waits `250ms` before it starts.
 
 #### Configure
 
-The fields are in [the config of the lamp](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/v2/machine/machine.go).
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/v2/machine/machine.go).
 <!-- /docgen:include -->
 ```
 <!-- /docgen:docgen -->
@@ -198,7 +198,7 @@ Each release passes [the checks](#checks) and the [lamp test](../../upstream/REA
 <!-- docgen:include repo=upstream file=README.md section=Configure level=2 -->
 ## Configure
 
-The fields are in [the config of the lamp](https://github.com/example/upstream/blob/bd01ec4f2bad672f15222a2f137de246ba99a70b/v2/machine/machine.go).
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/v2/machine/machine.go).
 <!-- /docgen:include -->
 
 <!-- docgen:include file=docs/shared/notes.md section=Checks level=4 -->
@@ -223,6 +223,68 @@ The links and images of the body work from the page of the marker:
 - A link with a scheme, an autolink and a link in an HTML tag stay as they are.
 
 In the section above, the links of the install section point to the files of the other repository, and the image is a `raw` URL.
+
+## Link to your own copy of a page
+
+A site that publishes the pages of another repository wants their links to go to its own copies, not to the other repository. Give the entry a `mount:` map from a path of the other repository to the path of your repository that holds it: a directory with `/` at its end, or a file. A relative link or image of the included text under a key goes to the page here, relative to the page of the marker, with its anchor:
+
+#### A link of another repository to a page of this one, with `mount:`
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/remote/.docgen.yaml symbol=repos.upstream-mount -->
+```yaml
+upstream-mount:
+  url: upstream.bundle
+  ref: v1.0.0
+  web: https://github.com/example/upstream
+  mount:
+    docs/reference/: docs/reference/upstream/
+    docs/logo.svg: docs/shared/img/logo.svg
+```
+<!-- /docgen:code -->
+<!-- docgen:code file=internal/cli/testdata/remote/upstream/docs/guides/rust.md -->
+```
+# Rust
+
+## Attributes
+
+Each field takes [the attributes](../reference/attributes.md#rename). The lamp reads them in [its config](../../v2/machine/machine.go).
+
+![The logo](../logo.svg)
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/remote page=docs/include-mount.md -->
+#### Before
+
+```
+# Fork
+
+<!-- docgen:include repo=upstream-mount file=docs/guides/rust.md section=Attributes -->
+<!-- /docgen:include -->
+```
+
+#### After
+
+```
+# Fork
+
+<!-- docgen:include repo=upstream-mount file=docs/guides/rust.md section=Attributes -->
+## Attributes
+
+Each field takes [the attributes](reference/upstream/attributes.md#rename). The lamp reads them in [its config](https://github.com/example/upstream/blob/9a11d1d6a3ea0a821edc1117aa82a21f8b31e829/v2/machine/machine.go).
+
+![The logo](shared/img/logo.svg)
+<!-- /docgen:include -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+The link to the reference goes to `reference/upstream/attributes.md` and the logo to `shared/img/logo.svg`, both in this repository. The link to the Go file is under no key, so it stays a URL at the commit.
+
+- The longest key that holds a path wins, so `docs/: site/` and `docs/reference/: site/reference/rust/` can go together.
+- check reads a mapped link as a link of your repository: the file must exist here, and so must its anchor.
+- An entry whose links all map needs no `web`.
+- Keys and values are clean paths relative to the root of their repository, with no `..` and no leading `/`. A directory maps to a directory and a file to a file. For the full rules, see [Remote repositories](../reference/markers.md#remote-repositories).
 
 ## Anchors
 
@@ -253,5 +315,6 @@ When a page has two headings with one text, `section=` of that text is an error 
 - A `section=` of more than one heading.
 - A heading that would be below level 6, and a `level=` that is not a number from 1 to 6.
 - A file that does not end in `.md`, the page of the marker itself, and a page with no text.
+- A `mount:` key or value that is not a clean relative path, a directory mapped to a file or the other way round, and two keys of one path.
 
 For details, see [`docgen:include`](../reference/markers.md#docgeninclude).
