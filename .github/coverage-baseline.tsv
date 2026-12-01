@@ -50,7 +50,7 @@ internal/gen/nested.go	97	90
 internal/gen/output.go	77	74
 internal/gen/outrules.go	22	22
 internal/gen/plan.go	80	79
-internal/gen/pool.go	37	36
+internal/gen/pool.go	37	35
 internal/gen/print.go	21	20
 internal/gen/program.go	76	71
 internal/gen/reference.go	21	21
@@ -99,7 +99,7 @@ internal/proc/proc.go	26	26
 internal/remote/mount.go	38	38
 internal/remote/remote.go	203	170
 internal/rustfixture/rustfixture.go	25	20
-internal/rustsrc/crate.go	166	160
+internal/rustsrc/crate.go	174	166
 internal/rustsrc/doc.go	156	152
 internal/rustsrc/docsrs.go	133	123
 internal/rustsrc/forbid.go	53	50
