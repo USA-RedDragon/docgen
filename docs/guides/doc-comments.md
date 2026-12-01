@@ -77,7 +77,7 @@ Tries is the number of blinks. 0 means 1, and it is at most MaxTries.
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
-A promoted field, one of an embedded struct, is not a field of the outer type: name the type that declares it, as the error says. A name of both a field and a method is an error.
+A promoted field, one of an embedded struct, is not a field of the outer type: name the type that declares it, which the error names. A name of both a field and a method is an error.
 
 For the package doc or one section of it, leave out `name=` or add `section=`:
 

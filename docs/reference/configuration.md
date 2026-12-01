@@ -5,26 +5,26 @@ The settings of `docgen`, with the key in `.docgen.yaml`, the environment variab
 ## Settings
 
 <!-- docgen:configulator pkg=internal/cli type=Config env=DOCGEN_ -->
-| Key                   | Type           | Default | Environment                  | Flag                    | Description                                                                                     |
-|-----------------------|----------------|---------|------------------------------|-------------------------|-------------------------------------------------------------------------------------------------|
-| `docs`                | string         | `.`     | `DOCGEN_DOCS`                | —                       | directory to scan for Markdown pages, relative to the repository root                           |
-| `module`              | string         | `.`     | `DOCGEN_MODULE`              | `--module`              | directory of the Go module, relative to the repository root                                     |
-| `jobs`                | integer        | `0`     | `DOCGEN_JOBS`                | `--jobs`                | -p of each go command; 0 leaves it to go                                                        |
-| `tags`                | string         |         | `DOCGEN_TAGS`                | `--tags`                | comma-separated build tags of each go command and package load                                  |
-| `depth`               | integer        | `1`     | `DOCGEN_DEPTH`               | —                       | levels of nested docgen:docgen markers; 0 allows none                                           |
-| `print`               | string         | `go`    | `DOCGEN_PRINT`               | —                       | how a marker with no print= prints a value: go, raw, config, display or debug; raw runs no code |
-| `vars`                | map of string  |         | —                            | —                       | values of the docgen:var and docgen:text markers, by name                                       |
-| `repos`               | map of objects |         | —                            | —                       | other repositories that markers with repo= read, by name                                        |
-| `repos.<key>.url`     | string         |         | —                            | —                       | git URL of the repository, or a path relative to the repository root                            |
-| `repos.<key>.ref`     | string         |         | —                            | —                       | tag or full commit SHA, a fixed pin                                                             |
-| `repos.<key>.branch`  | string         |         | —                            | —                       | branch whose tip each run reads                                                                 |
-| `repos.<key>.module`  | string         |         | —                            | —                       | directory of the Go module and Cargo workspace in the repository                                |
-| `repos.<key>.web`     | string         |         | —                            | —                       | base URL of the repository on the web, in the layout of GitHub                                  |
-| `repos.<key>.mount`   | map of string  |         | —                            | —                       | paths of the repository by the paths of this one that docgen:include links go to                |
-| `offline`             | boolean        |         | `DOCGEN_OFFLINE`             | `--offline`             | read the repos from the cache alone, with no network                                            |
-| `features`            | string         |         | `DOCGEN_FEATURES`            | `--features`            | comma-separated Cargo features of each cargo command, as feature or crate/feature               |
-| `all-features`        | boolean        |         | `DOCGEN_ALL_FEATURES`        | `--all-features`        | enable every feature of each crate that a cargo command builds                                  |
-| `no-default-features` | boolean        |         | `DOCGEN_NO_DEFAULT_FEATURES` | `--no-default-features` | leave the default feature of each crate off in each cargo command                               |
+| Key                   | Type           | Default | Environment                  | Flag                    | Description                                                                                         |
+|-----------------------|----------------|---------|------------------------------|-------------------------|-----------------------------------------------------------------------------------------------------|
+| `docs`                | string         | `.`     | `DOCGEN_DOCS`                | —                       | directory to scan for Markdown pages, relative to the repository root                               |
+| `module`              | string         | `.`     | `DOCGEN_MODULE`              | `--module`              | directory of the Go module, relative to the repository root                                         |
+| `jobs`                | integer        | `0`     | `DOCGEN_JOBS`                | `--jobs`                | -p of each go command; 0 leaves it to go                                                            |
+| `tags`                | string         |         | `DOCGEN_TAGS`                | `--tags`                | comma-separated build tags of each go command and package load                                      |
+| `depth`               | integer        | `1`     | `DOCGEN_DEPTH`               | —                       | levels of nested docgen:docgen markers; 0 allows none                                               |
+| `print`               | string         | `go`    | `DOCGEN_PRINT`               | —                       | how a marker with no print= prints a value: go, raw, config, display or debug; raw runs no code     |
+| `vars`                | map of string  |         | —                            | —                       | values of the docgen:var and docgen:text markers, by name                                           |
+| `repos`               | map of objects |         | —                            | —                       | other repositories that markers with repo= read, by name                                            |
+| `repos.<key>.url`     | string         |         | —                            | —                       | git URL of the repository, or a path relative to the repository root                                |
+| `repos.<key>.ref`     | string         |         | —                            | —                       | tag or full commit SHA, a fixed pin                                                                 |
+| `repos.<key>.branch`  | string         |         | —                            | —                       | branch whose tip each run reads                                                                     |
+| `repos.<key>.module`  | string         |         | —                            | —                       | directory of the Go module and Cargo workspace in the repository                                    |
+| `repos.<key>.web`     | string         |         | —                            | —                       | base URL of the repository on the web, in the layout of GitHub                                      |
+| `repos.<key>.mount`   | map of string  |         | —                            | —                       | path prefixes of the repository mapped to local paths, for links in text that docgen:include copies |
+| `offline`             | boolean        |         | `DOCGEN_OFFLINE`             | `--offline`             | read the repos from the cache alone, with no network                                                |
+| `features`            | string         |         | `DOCGEN_FEATURES`            | `--features`            | comma-separated Cargo features of each cargo command, as feature or crate/feature                   |
+| `all-features`        | boolean        |         | `DOCGEN_ALL_FEATURES`        | `--all-features`        | enable every feature of each crate that a cargo command builds                                      |
+| `no-default-features` | boolean        |         | `DOCGEN_NO_DEFAULT_FEATURES` | `--no-default-features` | leave the default feature of each crate off in each cargo command                                   |
 <!-- /docgen:configulator -->
 
 - `vars` holds the values of the [`docgen:var`](markers.md#docgenvar) and [`docgen:text`](markers.md#docgentext) markers. It is a setting of the file only. A key has letters, digits, `_` and `-`.
