@@ -394,12 +394,19 @@ func (f Found) Doc() string {
 // LookupMember returns what Lookup returns, and also a field of a struct
 // (Type::field), a variant of an enum (Type::Variant), and a field of a
 // variant (Type::Variant::field). A name of both an item and a field or a
-// variant is an error that names the two. For a path to a struct or an enum
-// with no such member, the error lists its fields or its variants.
+// variant is the one of the two that is pub, as rustdoc documents only that
+// one; when both or neither are pub, it is an error that names the two. For a
+// path to a struct or an enum with no such member, the error lists its fields
+// or its variants.
 func (c *Crate) LookupMember(crate, name string) (Found, error) {
 	item, err := c.Lookup(crate, name)
 	member, ok, merr := c.member(crate, name)
 	switch {
+	case err == nil && ok && item.pub() != member.pub():
+		if item.pub() {
+			return item, nil
+		}
+		return member, nil
 	case err == nil && ok:
 		return Found{}, fmt.Errorf("%s in crate %s names both %s and %s", name, crate, item.Describe(), member.Describe())
 	case err == nil:
@@ -410,6 +417,20 @@ func (c *Crate) LookupMember(crate, name string) (Found, error) {
 		return Found{}, merr
 	}
 	return Found{}, err
+}
+
+// pub reports whether f is pub: a field by its own visibility, a variant as its
+// enum, and an item or a module by theirs.
+func (f Found) pub() bool {
+	switch {
+	case f.Field != nil:
+		return f.Field.Vis == visPub
+	case f.Item != nil:
+		return f.Item.Vis == visPub
+	case f.Module != nil:
+		return f.Module.Vis == visPub
+	}
+	return false
 }
 
 // member returns the field or the variant at name. It returns false when no

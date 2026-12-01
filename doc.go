@@ -891,7 +891,9 @@
 //
 // `Type` follows `use` declarations, as an item does. A name that is both an
 // associated item and a member, such as a method `Config::new` and a field
-// `new`, is an error that names both. A struct with no such field, an enum with
+// `new`, is the one of the two that is `pub`, the one that rustdoc documents: a
+// `pub fn file` beside a private field `file` is the method. When both or
+// neither are `pub`, the name is an error that names both. A struct with no such field, an enum with
 // no such variant and a variant with no such field are errors that list the
 // fields or the variants. The doc of a module is the
 // `///` above its `mod` line and then the `//!` at the top of its file.

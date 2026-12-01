@@ -2674,7 +2674,7 @@ With no `name=`, it is the crate doc: the `//!` comments of the crate root. `nam
   - `Type::Variant` is a variant of an enum, such as `errors::Error::Read`.
   - `Type::Variant::field` is a field of a variant, such as `errors::Error::Read::path`, or `Error::Limit::0` for a tuple variant.
 
-`Type` follows `use` declarations, as an item does. A name that is both an associated item and a member, such as a method `Config::new` and a field `new`, is an error that names both. A struct with no such field, an enum with no such variant and a variant with no such field are errors that list the fields or the variants. The doc of a module is the `///` above its `mod` line and then the `//!` at the top of its file. `#[doc = "..."]` and `#[doc = include_str!("file")]` count. On the page:
+`Type` follows `use` declarations, as an item does. A name that is both an associated item and a member, such as a method `Config::new` and a field `new`, is the one of the two that is `pub`, the one that rustdoc documents: a `pub fn file` beside a private field `file` is the method. When both or neither are `pub`, the name is an error that names both. A struct with no such field, an enum with no such variant and a variant with no such field are errors that list the fields or the variants. The doc of a module is the `///` above its `mod` line and then the `//!` at the top of its file. `#[doc = "..."]` and `#[doc = include_str!("file")]` count. On the page:
 
   - A heading moves down two levels, so `#` is `###` and `##` is `####`.
   - A code block with no language, or with only rustdoc words such as `no_run`, is a `rust` block, with no hidden `# ` lines.

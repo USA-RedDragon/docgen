@@ -297,6 +297,9 @@ const membersJSON = `[{"root":"/w/src/lib.rs","errors":[],"warnings":[],"modules
   {"name":"Limit","doc":"Out of range.","style":"tuple","fields":[{"name":"0","doc":""}]},
   {"name":"Empty","doc":"","style":"unit","fields":[]}]},
  {"kind":"const","name":"Error::MAX","doc":"The most."},
+ {"kind":"struct","name":"Report","vis":"pub","style":"named","fields":[{"name":"file","doc":"A private field."},{"name":"line","vis":"pub","doc":"A pub field."}]},
+ {"kind":"fn","name":"Report::file","vis":"pub","doc":"The file of the report."},
+ {"kind":"fn","name":"Report::line","doc":"A private method."},
  {"kind":"enum","name":"Never","variants":[]}]}]}]`
 
 func TestLookupMember(t *testing.T) {
@@ -317,6 +320,8 @@ func TestLookupMember(t *testing.T) {
 		{"m::Error::Read::path", "field m::Error::Read::path", "The path."},
 		{"m::Error::Limit::0", "field m::Error::Limit::0", ""},
 		{"m::Error::MAX", "const m::Error::MAX", "The most."},
+		{"m::Report::file", "fn m::Report::file", "The file of the report."},
+		{"m::Report::line", "field m::Report::line", "A pub field."},
 		{"m", "module m", ""},
 	} {
 		f, err := c.LookupMember("w", x.name)
@@ -337,8 +342,8 @@ func TestLookupMember(t *testing.T) {
 		"m::Error::Read::nope":   "crate w has no item m::Error::Read::nope: variant m::Error::Read has no such field; its fields are path",
 		"m::Error::Empty::x":     "crate w has no item m::Error::Empty::x: variant m::Error::Empty has no fields",
 		"m::Never::A":            "crate w has no item m::Never::A: enum m::Never has no variants",
-		"m::Nope::x":             "crate w has no item m::Nope::x; the names in module m are Config, Config::new, Error, Error::MAX, Never, Port, Unit",
-		"m::Config::jobs::extra": "crate w has no item m::Config::jobs::extra; the names in module m are Config, Config::new, Error, Error::MAX, Never, Port, Unit",
+		"m::Nope::x":             "crate w has no item m::Nope::x; the names in module m are Config, Config::new, Error, Error::MAX, Never, Port, Report, Report::file, Report::line, Unit",
+		"m::Config::jobs::extra": "crate w has no item m::Config::jobs::extra; the names in module m are Config, Config::new, Error, Error::MAX, Never, Port, Report, Report::file, Report::line, Unit",
 	} {
 		if _, err := c.LookupMember("w", name); err == nil || err.Error() != want {
 			t.Errorf("LookupMember(%q) error %v, want %q", name, err, want)
