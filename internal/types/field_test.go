@@ -123,8 +123,8 @@ func TestEmbeddedName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := embeddedName(e); got != want {
-			t.Errorf("embeddedName(%s) = %q, want %q", src, got, want)
+		if got := EmbeddedName(e); got != want {
+			t.Errorf("EmbeddedName(%s) = %q, want %q", src, got, want)
 		}
 	}
 }

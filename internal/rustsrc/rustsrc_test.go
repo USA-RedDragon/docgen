@@ -283,6 +283,69 @@ func TestLookup(t *testing.T) {
 	}
 }
 
+const membersJSON = `[{"root":"/w/src/lib.rs","errors":[],"warnings":[],"modules":[
+{"path":"","file":"/w/src/lib.rs","vis":"pub","insert":0,
+ "items":[{"kind":"mod","name":"m"}],
+ "uses":[{"name":"Cfg","path":["m","Config"],"vis":"pub"}]},
+{"path":"m","file":"/w/src/m.rs","vis":"pub","insert":0,"items":[
+ {"kind":"struct","name":"Config","doc":"A config.","style":"named","fields":[{"name":"jobs","doc":"The jobs."},{"name":"port","doc":""},{"name":"new","doc":"A field new."}]},
+ {"kind":"fn","name":"Config::new","doc":"Makes a Config."},
+ {"kind":"struct","name":"Port","style":"tuple","fields":[{"name":"0","doc":"The number."}]},
+ {"kind":"struct","name":"Unit","style":"unit","fields":[]},
+ {"kind":"enum","name":"Error","variants":[
+  {"name":"Read","doc":"A read failed.","style":"named","fields":[{"name":"path","doc":"The path."}]},
+  {"name":"Limit","doc":"Out of range.","style":"tuple","fields":[{"name":"0","doc":""}]},
+  {"name":"Empty","doc":"","style":"unit","fields":[]}]},
+ {"kind":"const","name":"Error::MAX","doc":"The most."},
+ {"kind":"enum","name":"Never","variants":[]}]}]}]`
+
+func TestLookupMember(t *testing.T) {
+	t.Parallel()
+	crates, err := ParseCrates([]byte(membersJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := crates[0]
+	for _, x := range []struct{ name, what, doc string }{
+		{"m::Config", "struct m::Config", "A config."},
+		{"m::Config::jobs", "field m::Config::jobs", "The jobs."},
+		{"crate::m::Config::jobs", "field m::Config::jobs", "The jobs."},
+		{"Cfg::jobs", "field m::Config::jobs", "The jobs."},
+		{"m::Config::port", "field m::Config::port", ""},
+		{"m::Port::0", "field m::Port::0", "The number."},
+		{"m::Error::Read", "variant m::Error::Read", "A read failed."},
+		{"m::Error::Read::path", "field m::Error::Read::path", "The path."},
+		{"m::Error::Limit::0", "field m::Error::Limit::0", ""},
+		{"m::Error::MAX", "const m::Error::MAX", "The most."},
+		{"m", "module m", ""},
+	} {
+		f, err := c.LookupMember("w", x.name)
+		if err != nil {
+			t.Errorf("LookupMember(%q): %v", x.name, err)
+			continue
+		}
+		if f.Describe() != x.what || f.Doc() != x.doc {
+			t.Errorf("LookupMember(%q) = %s %q, want %s %q", x.name, f.Describe(), f.Doc(), x.what, x.doc)
+		}
+	}
+	for name, want := range map[string]string{
+		"m::Config::new":         "m::Config::new in crate w names both fn m::Config::new and field m::Config::new",
+		"m::Config::nope":        "crate w has no item m::Config::nope: struct m::Config has no such field; its fields are jobs, port, new",
+		"m::Unit::x":             "crate w has no item m::Unit::x: struct m::Unit has no fields",
+		"m::Error::Nope":         "crate w has no item m::Error::Nope: enum m::Error has no such variant; its variants are Read, Limit, Empty",
+		"m::Error::Nope::x":      "crate w has no item m::Error::Nope::x: enum m::Error has no such variant; its variants are Read, Limit, Empty",
+		"m::Error::Read::nope":   "crate w has no item m::Error::Read::nope: variant m::Error::Read has no such field; its fields are path",
+		"m::Error::Empty::x":     "crate w has no item m::Error::Empty::x: variant m::Error::Empty has no fields",
+		"m::Never::A":            "crate w has no item m::Never::A: enum m::Never has no variants",
+		"m::Nope::x":             "crate w has no item m::Nope::x; the names in module m are Config, Config::new, Error, Error::MAX, Never, Port, Unit",
+		"m::Config::jobs::extra": "crate w has no item m::Config::jobs::extra; the names in module m are Config, Config::new, Error, Error::MAX, Never, Port, Unit",
+	} {
+		if _, err := c.LookupMember("w", name); err == nil || err.Error() != want {
+			t.Errorf("LookupMember(%q) error %v, want %q", name, err, want)
+		}
+	}
+}
+
 func TestMarkdown(t *testing.T) {
 	t.Parallel()
 	doc := "Intro with [`Config`] and [the loader](crate::config::load) and [`a::B`][].\n\n" +

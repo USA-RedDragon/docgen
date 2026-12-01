@@ -74,19 +74,42 @@ func docStruct(dt *doc.Type) *ast.StructType {
 
 func structDocs(st *ast.StructType) map[string]string {
 	out := map[string]string{}
-	if st == nil {
-		return out
+	for _, f := range declFields(st) {
+		out[f.Name] = f.Doc
 	}
+	return out
+}
+
+// A DeclField is a field of the struct of a type declaration. Doc is its doc
+// comment or its trailing comment. Type is the type of an embedded field.
+type DeclField struct {
+	Name     string
+	Doc      string
+	Embedded bool
+	Type     ast.Expr
+}
+
+// DeclFields returns the fields of the struct in the declaration of dt, all of
+// them, in source order. It returns nil when dt does not declare a struct.
+func DeclFields(dt *doc.Type) []DeclField {
+	return declFields(docStruct(dt))
+}
+
+func declFields(st *ast.StructType) []DeclField {
+	if st == nil {
+		return nil
+	}
+	var out []DeclField
 	for _, f := range st.Fields.List {
 		d := f.Doc.Text()
 		if d == "" {
 			d = f.Comment.Text()
 		}
 		for _, n := range f.Names {
-			out[n.Name] = d
+			out = append(out, DeclField{Name: n.Name, Doc: d, Type: f.Type})
 		}
 		if len(f.Names) == 0 {
-			out[embeddedName(f.Type)] = d
+			out = append(out, DeclField{Name: EmbeddedName(f.Type), Doc: d, Embedded: true, Type: f.Type})
 		}
 	}
 	return out
@@ -134,21 +157,21 @@ func importedPackage(p *packages.Package, pkg *gotypes.Package, seen map[*packag
 	return nil
 }
 
-// embeddedName returns the field name of an embedded field of type t.
-func embeddedName(t ast.Expr) string {
+// EmbeddedName returns the field name of an embedded field of type t.
+func EmbeddedName(t ast.Expr) string {
 	switch x := t.(type) {
 	case *ast.Ident:
 		return x.Name
 	case *ast.StarExpr:
-		return embeddedName(x.X)
+		return EmbeddedName(x.X)
 	case *ast.SelectorExpr:
 		return x.Sel.Name
 	case *ast.IndexExpr:
-		return embeddedName(x.X)
+		return EmbeddedName(x.X)
 	case *ast.IndexListExpr:
-		return embeddedName(x.X)
+		return EmbeddedName(x.X)
 	case *ast.ParenExpr:
-		return embeddedName(x.X)
+		return EmbeddedName(x.X)
 	}
 	return ""
 }

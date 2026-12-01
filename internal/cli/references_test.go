@@ -210,7 +210,7 @@ func TestDanglingReferences(t *testing.T) {
 		{tag: "doc pkg=nope", want: "no package nope"},
 		{tag: `doc pkg=""`, want: "pkg= is required", parse: true},
 		{tag: "doc pkg=p name=Nope", want: "no doc for Nope"},
-		{tag: "doc pkg=p name=Conf.Nope", want: "no doc for Conf.Nope"},
+		{tag: "doc pkg=p name=Conf.Nope", want: "type Conf in example.com/p/p has no field or method Nope; its fields are Size, and its methods are Do"},
 		{tag: `doc pkg=p name=""`, want: "name= is empty", parse: true},
 		{tag: "doc pkg=p name=NoDoc", want: "no doc comment for NoDoc"},
 		{tag: "doc pkg=p section=Nope", want: "no heading # Nope"},

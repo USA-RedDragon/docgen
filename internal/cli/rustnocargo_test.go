@@ -23,6 +23,9 @@ func helperOnlyGuides() []string {
 		"guide-crates-columns.md",
 		"guide-doc.md",
 		"guide-doc-crate.md",
+		"guide-doc-field.md",
+		"guide-doc-variant.md",
+		"guide-doc-variant-field.md",
 		"guide-errors.md",
 		"guide-features-table.md",
 	}

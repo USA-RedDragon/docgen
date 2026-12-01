@@ -2,9 +2,13 @@
 package godoc
 
 import (
+	"errors"
 	"fmt"
+	"go/ast"
+	"go/doc"
 	"go/doc/comment"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/USA-RedDragon/docgen/internal/load"
@@ -95,19 +99,12 @@ func docText(pi *load.Package, name string) (string, error) {
 	if name == "" {
 		return pi.Doc.Doc, nil
 	}
-	typ, method, _ := strings.Cut(name, ".")
-	for _, t := range pi.Doc.Types {
-		if t.Name != typ {
-			continue
-		}
-		if method == "" {
+	typ, member, _ := strings.Cut(name, ".")
+	if t := docType(pi, typ); t != nil {
+		if member == "" {
 			return t.Doc, nil
 		}
-		for _, f := range t.Methods {
-			if f.Name == method {
-				return f.Doc, nil
-			}
-		}
+		return memberDoc(pi, t, member)
 	}
 	if d, ok := funcDoc(pi, name); ok {
 		return d, nil
@@ -116,6 +113,95 @@ func docText(pi *load.Package, name string) (string, error) {
 		return d, nil
 	}
 	return "", fmt.Errorf("no doc for %s", describe(pi, name))
+}
+
+func docType(pi *load.Package, name string) *doc.Type {
+	for _, t := range pi.Doc.Types {
+		if t.Name == name {
+			return t
+		}
+	}
+	return nil
+}
+
+// memberDoc returns the doc of the method or the field name of the type t of
+// pi. A field is a field of the struct of the declaration of t. A promoted
+// field, of an embedded struct, is an error that names the type that declares
+// it.
+func memberDoc(pi *load.Package, t *doc.Type, name string) (string, error) {
+	var method *doc.Func
+	for _, f := range t.Methods {
+		if f.Name == name {
+			method = f
+		}
+	}
+	fields := types.DeclFields(t)
+	i := slices.IndexFunc(fields, func(f types.DeclField) bool { return f.Name == name })
+	switch {
+	case method != nil && i >= 0:
+		return "", fmt.Errorf("%s.%s in %s names both a field and a method of %s", t.Name, name, pi.Path, t.Name)
+	case method != nil:
+		return method.Doc, nil
+	case i >= 0:
+		return fields[i].Doc, nil
+	}
+	if owner := promotedFrom(pi, fields, name, map[string]bool{t.Name: true}); owner != "" {
+		return "", fmt.Errorf("%s.%s in %s is a promoted field of %s, which %s embeds; give name=%s.%s", t.Name, name, pi.Path, owner, t.Name, owner, name)
+	}
+	var fieldNames, methodNames []string
+	for _, f := range fields {
+		fieldNames = append(fieldNames, f.Name)
+	}
+	for _, f := range t.Methods {
+		methodNames = append(methodNames, f.Name)
+	}
+	msg := fmt.Sprintf("type %s in %s has no field or method %s", t.Name, pi.Path, name)
+	var parts []string
+	if len(fieldNames) > 0 {
+		parts = append(parts, "its fields are "+strings.Join(fieldNames, ", "))
+	}
+	if len(methodNames) > 0 {
+		parts = append(parts, "its methods are "+strings.Join(methodNames, ", "))
+	}
+	if len(parts) == 0 {
+		return "", errors.New(msg + "; it has no fields and no methods")
+	}
+	msg += "; " + strings.Join(parts, ", and ")
+	if slices.ContainsFunc(fields, func(f types.DeclField) bool { return f.Embedded }) {
+		msg += "; a promoted field is not a name here, so give the type that declares it"
+	}
+	return "", errors.New(msg)
+}
+
+// promotedFrom returns the type of pi that declares the field name, which the
+// embedded fields of fields promote, or "" when none does. seen holds the
+// types on the way, so that a loop of embedded types ends.
+func promotedFrom(pi *load.Package, fields []types.DeclField, name string, seen map[string]bool) string {
+	for _, f := range fields {
+		if !f.Embedded || seen[f.Name] {
+			continue
+		}
+		x := ast.Unparen(f.Type)
+		if star, ok := x.(*ast.StarExpr); ok {
+			x = star.X
+		}
+		if _, other := x.(*ast.SelectorExpr); other {
+			continue
+		}
+		t := docType(pi, f.Name)
+		if t == nil {
+			continue
+		}
+		seen[f.Name] = true
+		inner := types.DeclFields(t)
+		if slices.ContainsFunc(inner, func(g types.DeclField) bool { return g.Name == name }) {
+			return t.Name
+		}
+		if owner := promotedFrom(pi, inner, name, seen); owner != "" {
+			return owner
+		}
+	}
+	return ""
 }
 
 // funcDoc returns the doc of the package-level func name of pi, a constructor

@@ -92,6 +92,55 @@ func (l *Lamp) Press() { l.mode = On }
 func Standalone() { fmt.Println() }
 
 func Bare() {}
+
+// Settings configures a Lamp.
+type Settings struct {
+	// Watts is the power.
+	//
+	// # Range
+	//
+	// From [MinWatts] to [MaxWatts].
+	Watts     int
+	Name      string // Name is a label.
+	Low, High int    // Low and High bound the dimmer.
+	Bare      int
+	// Base is embedded.
+	Base
+	*Remote
+	fmt.Stringer
+}
+
+// Base holds the shared settings.
+type Base struct {
+	// Volts is the supply voltage.
+	Volts int
+	inner
+}
+
+type inner struct {
+	// Deep is a field of an unexported embedded struct.
+	Deep int
+}
+
+// Remote is embedded by pointer.
+type Remote struct {
+	// Far is a field of Remote.
+	Far int
+}
+
+// Shadow has a field with the name of a promoted method.
+type Shadow struct {
+	Twin int // Twin is a field.
+	helper
+}
+
+type helper struct{}
+
+// Twin is a method of helper.
+func (helper) Twin() {}
+
+// Empty has no fields and no methods.
+type Empty struct{}
 `
 
 func loadLamp(t *testing.T) *load.Package {
@@ -149,6 +198,14 @@ func TestMarkdownNames(t *testing.T) {
 		"Mode":       "A Mode is a state of a Lamp.",
 		"Lamp.Press": "Press changes the mode of the lamp.",
 		"Standalone": "Standalone prints.",
+
+		"Settings.Watts": "Watts is the power.\n\n### Range\n\nFrom [MinWatts](https://pkg.go.dev/example.com/w/lamp#MinWatts) to [MaxWatts](https://pkg.go.dev/example.com/w/lamp#MaxWatts).",
+		"Settings.Name":  "Name is a label.",
+		"Settings.Low":   "Low and High bound the dimmer.",
+		"Settings.High":  "Low and High bound the dimmer.",
+		"Settings.Base":  "Base is embedded.",
+		"Base.Volts":     "Volts is the supply voltage.",
+		"inner.Deep":     "Deep is a field of an unexported embedded struct.",
 	} {
 		got, err := Markdown(pi, name, "")
 		if err != nil {
@@ -213,6 +270,7 @@ func TestMarkdownSection(t *testing.T) {
 		{"", "Limits", "The most is [MaxWatts](https://pkg.go.dev/example.com/w/lamp#MaxWatts)."},
 		{"", "Last", "The end."},
 		{"New", "Errors", "None."},
+		{"Settings.Watts", "Range", "From [MinWatts](https://pkg.go.dev/example.com/w/lamp#MinWatts) to [MaxWatts](https://pkg.go.dev/example.com/w/lamp#MaxWatts)."},
 	} {
 		got, err := Markdown(pi, c.name, c.section)
 		if err != nil {
@@ -230,7 +288,15 @@ func TestMarkdownErrors(t *testing.T) {
 	pi := loadLamp(t)
 	for _, c := range []struct{ name, section, want string }{
 		{"Missing", "", "no doc for Missing in example.com/w/lamp"},
-		{"Lamp.Missing", "", "no doc for Lamp.Missing in example.com/w/lamp"},
+		{"Lamp.Missing", "", "type Lamp in example.com/w/lamp has no field or method Missing; its fields are mode, and its methods are Press"},
+		{"Settings.Nope", "", "type Settings in example.com/w/lamp has no field or method Nope; its fields are Watts, Name, Low, High, Bare, Base, Remote, Stringer; a promoted field is not a name here, so give the type that declares it"},
+		{"Empty.Nope", "", "type Empty in example.com/w/lamp has no field or method Nope; it has no fields and no methods"},
+		{"Settings.Bare", "", "no doc comment for Settings.Bare in example.com/w/lamp"},
+		{"Settings.Volts", "", "Settings.Volts in example.com/w/lamp is a promoted field of Base, which Settings embeds; give name=Base.Volts"},
+		{"Settings.Deep", "", "Settings.Deep in example.com/w/lamp is a promoted field of inner, which Settings embeds; give name=inner.Deep"},
+		{"Settings.Far", "", "Settings.Far in example.com/w/lamp is a promoted field of Remote, which Settings embeds; give name=Remote.Far"},
+		{"Shadow.Twin", "", "Shadow.Twin in example.com/w/lamp names both a field and a method of Shadow"},
+		{"Settings.Watts", "Nope", "no heading # Nope in the doc of Settings.Watts in example.com/w/lamp"},
 		{"Missing.Press", "", "no doc for Missing.Press in example.com/w/lamp"},
 		{"", "Nope", "no heading # Nope in the doc of package example.com/w/lamp"},
 		{"New", "Nope", "no heading # Nope in the doc of New in example.com/w/lamp"},

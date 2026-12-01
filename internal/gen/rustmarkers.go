@@ -80,9 +80,9 @@ func oneName(out, name, typ string) (string, error) {
 	return out, nil
 }
 
-// A rustDocHandler is a docgen:doc marker with crate=: the doc of the item or
-// module name of the crate, or the crate doc, or the text below the heading
-// section.
+// A rustDocHandler is a docgen:doc marker with crate=: the doc of the item,
+// module, field or variant name of the crate, or the crate doc, or the text
+// below the heading section.
 type rustDocHandler struct {
 	crate   string
 	name    string
@@ -103,14 +103,15 @@ func (h *rustDocHandler) plan(p *plan) {
 }
 
 func (h *rustDocHandler) fill(context.Context, job) (string, []outFile, error) {
-	c, f, err := h.rp.lookup(h.crate, h.name)
+	c, err := h.rp.crate(h.crate)
 	if err != nil {
 		return "", nil, err
 	}
-	doc, what := f.Module.Doc, "crate "+h.crate
-	if f.Item != nil {
-		doc = f.Item.Doc
+	f, err := c.crate.LookupMember(h.crate, h.name)
+	if err != nil {
+		return "", nil, err
 	}
+	doc, what := f.Doc(), "crate "+h.crate
 	if f.Path != "" {
 		what = f.Path + " in crate " + h.crate
 	}

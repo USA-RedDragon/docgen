@@ -207,6 +207,7 @@ func (m *Module) Item(name, kind string) *Item {
 }
 
 // A Found is the result of Lookup: an item and its module, or a module alone.
+// The result of LookupMember can also be a field or a variant of the item.
 type Found struct {
 	Module *Module
 	// Item is nil when the path names a module.
@@ -214,6 +215,10 @@ type Found struct {
 	// Path is the path of the item or module from the crate root, after any
 	// use.
 	Path string
+	// Variant is a variant of the enum Item, or nil.
+	Variant *Variant
+	// Field is a field of the struct Item or of Variant, or nil.
+	Field *Field
 }
 
 // maxUses limits the use declarations that one lookup follows.
@@ -359,12 +364,132 @@ func (c *Crate) notFound(crate, name string) error {
 	return fmt.Errorf("crate %s has no item %s", crate, name)
 }
 
-// Kind returns the kind of the item of f, or module for a module.
+// Kind returns the kind of the item of f, field or variant for a member of it,
+// or module for a module.
 func (f Found) Kind() string {
-	if f.Item == nil {
+	switch {
+	case f.Field != nil:
+		return "field"
+	case f.Variant != nil:
+		return "variant"
+	case f.Item == nil:
 		return "module"
 	}
 	return f.Item.Kind
+}
+
+// Doc returns the doc of f: of its field, its variant, its item or its module.
+func (f Found) Doc() string {
+	switch {
+	case f.Field != nil:
+		return f.Field.Doc
+	case f.Variant != nil:
+		return f.Variant.Doc
+	case f.Item != nil:
+		return f.Item.Doc
+	}
+	return f.Module.Doc
+}
+
+// LookupMember returns what Lookup returns, and also a field of a struct
+// (Type::field), a variant of an enum (Type::Variant), and a field of a
+// variant (Type::Variant::field). A name of both an item and a field or a
+// variant is an error that names the two. For a path to a struct or an enum
+// with no such member, the error lists its fields or its variants.
+func (c *Crate) LookupMember(crate, name string) (Found, error) {
+	item, err := c.Lookup(crate, name)
+	member, ok, merr := c.member(crate, name)
+	switch {
+	case err == nil && ok:
+		return Found{}, fmt.Errorf("%s in crate %s names both %s and %s", name, crate, item.Describe(), member.Describe())
+	case err == nil:
+		return item, nil
+	case ok:
+		return member, nil
+	case merr != nil:
+		return Found{}, merr
+	}
+	return Found{}, err
+}
+
+// member returns the field or the variant at name. It returns false when no
+// struct or enum holds name, and an error when one does with no such member.
+func (c *Crate) member(crate, name string) (Found, bool, error) {
+	segs := splitPath(strings.TrimPrefix(name, "crate::"))
+	if len(segs) < 2 {
+		return Found{}, false, nil
+	}
+	last := segs[len(segs)-1]
+	owner, err := c.Lookup(crate, strings.Join(segs[:len(segs)-1], "::"))
+	if err == nil && owner.Item != nil {
+		switch owner.Item.Kind {
+		case KindStruct:
+			f := owner
+			f.Path += "::" + last
+			if i := slices.IndexFunc(owner.Item.Fields, func(x Field) bool { return x.Name == last }); i >= 0 {
+				f.Field = &owner.Item.Fields[i]
+				return f, true, nil
+			}
+			return Found{}, false, fmt.Errorf("crate %s has no item %s: struct %s %s", crate, name, owner.Path, fieldList(owner.Item.Fields))
+		case KindEnum:
+			f := owner
+			f.Path += "::" + last
+			if i := slices.IndexFunc(owner.Item.Variants, func(v Variant) bool { return v.Name == last }); i >= 0 {
+				f.Variant = &owner.Item.Variants[i]
+				return f, true, nil
+			}
+			return Found{}, false, fmt.Errorf("crate %s has no item %s: enum %s %s", crate, name, owner.Path, variantList(owner.Item.Variants))
+		}
+	}
+	if len(segs) < 3 {
+		return Found{}, false, nil
+	}
+	variant := segs[len(segs)-2]
+	enum, ok := c.enum(crate, strings.Join(segs[:len(segs)-2], "::"))
+	if !ok {
+		return Found{}, false, nil
+	}
+	i := slices.IndexFunc(enum.Item.Variants, func(v Variant) bool { return v.Name == variant })
+	if i < 0 {
+		return Found{}, false, fmt.Errorf("crate %s has no item %s: enum %s %s", crate, name, enum.Path, variantList(enum.Item.Variants))
+	}
+	v := &enum.Item.Variants[i]
+	f := enum
+	f.Variant = v
+	f.Path += "::" + variant + "::" + last
+	if j := slices.IndexFunc(v.Fields, func(x Field) bool { return x.Name == last }); j >= 0 {
+		f.Field = &v.Fields[j]
+		return f, true, nil
+	}
+	return Found{}, false, fmt.Errorf("crate %s has no item %s: variant %s::%s %s", crate, name, enum.Path, variant, fieldList(v.Fields))
+}
+
+// enum returns the enum at name, and false when name is not an enum.
+func (c *Crate) enum(crate, name string) (Found, bool) {
+	f, err := c.Lookup(crate, name)
+	return f, err == nil && f.Item != nil && f.Item.Kind == KindEnum
+}
+
+func fieldList(fields []Field) string {
+	if len(fields) == 0 {
+		return "has no fields"
+	}
+	names := make([]string, len(fields))
+	for i, f := range fields {
+		names[i] = f.Name
+	}
+	return "has no such field; its fields are " + strings.Join(names, ", ")
+}
+
+func variantList(variants []Variant) string {
+	if len(variants) == 0 {
+		return "has no variants"
+	}
+	names := make([]string, len(variants))
+	for i, v := range variants {
+		names[i] = v.Name
+	}
+	return "has no such variant; its variants are " + strings.Join(names, ", ")
 }
 
 // Describe returns the kind and path of f for an error, such as "const
