@@ -17,6 +17,7 @@ import (
 	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/gomod"
 	"github.com/USA-RedDragon/docgen/internal/goprint"
+	"github.com/USA-RedDragon/docgen/internal/remote"
 	"github.com/USA-RedDragon/docgen/internal/rustsrc"
 )
 
@@ -52,6 +53,15 @@ type Generator struct {
 	vars     map[string]string
 	varsFile string
 	rust     *rustSet
+	// repos holds the entries of the repos setting, by name.
+	repos map[string]remote.Repo
+	// fetcher fetches the repositories of the run, and nested runs share it.
+	fetcher *remote.Fetcher
+	// origin is the repository of a Generator for the checkout of an entry of
+	// the repos setting, and nil for a Generator of the repository of the run.
+	origin *origin
+	// trees holds the checkouts that the links of the pages can point into.
+	trees []remoteTree
 }
 
 // Options holds the settings of a Generator.
@@ -93,6 +103,13 @@ type Options struct {
 	// RustHelper is the path of a helper program built before the run, which
 	// replaces the build; see rustsrc.Helper.Bin.
 	RustHelper string
+	// Repos holds the entries of the repos setting, by name.
+	Repos map[string]remote.Repo
+	// Offline makes the repos of Repos come from the cache alone.
+	Offline bool
+	// RepoCacheDir holds the checkouts of the repos, and "" means repos in the
+	// docgen directory of the user cache.
+	RepoCacheDir string
 }
 
 // A lockedWriter serializes writes, so that the lines of concurrent work stay
@@ -146,7 +163,9 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 		printAs:  opts.Print,
 		vars:     opts.Vars,
 		varsFile: opts.VarsFile,
+		repos:    opts.Repos,
 	}
+	g.fetcher = &remote.Fetcher{CacheDir: opts.RepoCacheDir, Offline: opts.Offline, Log: g.log, TempDir: g.session.TempDir}
 	g.rust = g.newRustSet(&rustsrc.Helper{CacheDir: opts.RustHelperDir, Bin: opts.RustHelper})
 	g.rust.features = opts.Features
 	return g, nil
@@ -219,6 +238,7 @@ func (g *Generator) Run(ctx context.Context, docsDir string, write bool) ([]stri
 		}
 	}
 	res, err := g.prepare(ctx, p)
+	g.trees = remoteTrees(p)
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
 	}

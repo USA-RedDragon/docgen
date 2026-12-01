@@ -28,6 +28,7 @@ func (g *Generator) scanRepository(ctx context.Context, pages []*page, complete 
 	}
 	if complete {
 		unused = append(unused, g.unusedVars(pages)...)
+		unused = append(unused, g.unusedRepos(pages)...)
 	}
 	written, ok := writtenDiagrams(pages)
 	g.scanLinks(ctx, written, texts)

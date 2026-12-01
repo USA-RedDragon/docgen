@@ -234,7 +234,8 @@ func TestConfigulatorArgs(t *testing.T) {
 		if err := pg.parse(); err != nil {
 			t.Fatal(err)
 		}
-		lh, ok := pg.markers[0].handler.(*langHandler)
+		local, _ := localHandler(pg.markers[0].handler)
+		lh, ok := local.(*langHandler)
 		if !ok {
 			t.Fatalf("handler %T", pg.markers[0].handler)
 		}

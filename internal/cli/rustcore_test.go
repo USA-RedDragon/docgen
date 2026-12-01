@@ -15,13 +15,17 @@ import (
 func TestMain(m *testing.M) {
 	code := m.Run()
 	_ = os.RemoveAll(testOptions().rustHelperDir)
+	_ = os.RemoveAll(testOptions().repoCacheDir)
 	os.Exit(code)
 }
 
-// testOptions returns the options of a run of a test: a helper cache that the
-// tests of one process share, outside the user cache.
+// testOptions returns the options of a run of a test: a helper cache and a repo
+// cache that the tests of one process share, outside the user cache.
 func testOptions() runOptions {
-	return runOptions{rustHelperDir: filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cli-test-rust-helper-%d", os.Getpid()))}
+	return runOptions{
+		rustHelperDir: filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cli-test-rust-helper-%d", os.Getpid())),
+		repoCacheDir:  filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cli-test-repos-%d", os.Getpid())),
+	}
 }
 
 func needCargo(t *testing.T) {

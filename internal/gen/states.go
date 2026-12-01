@@ -41,6 +41,9 @@ func bindDiagram(a *marker.Args) string {
 
 // isStates reports whether h is a docgen:states marker, of Go or of Rust.
 func isStates(h handler) bool {
+	if r, ok := h.(*repoHandler); ok {
+		h = r.handler
+	}
 	if l, ok := h.(*langHandler); ok {
 		h = l.handler
 	}

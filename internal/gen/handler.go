@@ -116,8 +116,22 @@ func (h *langHandler) Bind(a *marker.Args) {
 }
 
 // newHandler returns a new handler of a marker kind, and nil for an unknown
-// kind.
+// kind. The kinds that read files take repo=.
 func newHandler(kind string) handler {
+	h := kindHandler(kind)
+	switch kind {
+	case "var", "text":
+		return &noRepoHandler{handler: h, why: "its values come from the vars of the config file"}
+	}
+	if h == nil {
+		return nil
+	}
+	return &repoHandler{handler: h}
+}
+
+// kindHandler returns a new handler of a marker kind with no repo=, and nil for
+// an unknown kind.
+func kindHandler(kind string) handler {
 	switch kind {
 	case "output":
 		return &outputHandler{}

@@ -29,8 +29,9 @@ func (g *Generator) rootUsers(pages []*page) []rootUser {
 	for _, pg := range pages {
 		var dirs []string
 		for _, m := range pg.markers {
-			h, ok := m.handler.(*docgenHandler)
-			if !ok || h.check(g.mod) != nil {
+			local, ok := localHandler(m.handler)
+			h, isDocgen := local.(*docgenHandler)
+			if !ok || !isDocgen || h.check(g.mod) != nil {
 				continue
 			}
 			if dir := canonical(g.mod.RootDir(h.root)); !holds([]string{dir}, pg.key) {

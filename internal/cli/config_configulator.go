@@ -19,17 +19,27 @@ import (
 	"github.com/USA-RedDragon/configulator/v2/impl"
 )
 
+type repoShadow struct {
+	URL    *string `json:"url"    toml:"url"    yaml:"url"`
+	Ref    *string `json:"ref"    toml:"ref"    yaml:"ref"`
+	Branch *string `json:"branch" toml:"branch" yaml:"branch"`
+	Module *string `json:"module" toml:"module" yaml:"module"`
+	Web    *string `json:"web"    toml:"web"    yaml:"web"`
+}
+
 type configShadow struct {
-	Docs              *string            `json:"docs"                toml:"docs"                yaml:"docs"`
-	Module            *string            `json:"module"              toml:"module"              yaml:"module"`
-	Jobs              *int               `json:"jobs"                toml:"jobs"                yaml:"jobs"`
-	Tags              *string            `json:"tags"                toml:"tags"                yaml:"tags"`
-	Depth             *int               `json:"depth"               toml:"depth"               yaml:"depth"`
-	Print             *string            `json:"print"               toml:"print"               yaml:"print"`
-	Vars              *map[string]string `json:"vars"                toml:"vars"                yaml:"vars"`
-	Features          *string            `json:"features"            toml:"features"            yaml:"features"`
-	AllFeatures       *bool              `json:"all-features"        toml:"all-features"        yaml:"all-features"`
-	NoDefaultFeatures *bool              `json:"no-default-features" toml:"no-default-features" yaml:"no-default-features"`
+	Docs              *string                `json:"docs"                toml:"docs"                yaml:"docs"`
+	Module            *string                `json:"module"              toml:"module"              yaml:"module"`
+	Jobs              *int                   `json:"jobs"                toml:"jobs"                yaml:"jobs"`
+	Tags              *string                `json:"tags"                toml:"tags"                yaml:"tags"`
+	Depth             *int                   `json:"depth"               toml:"depth"               yaml:"depth"`
+	Print             *string                `json:"print"               toml:"print"               yaml:"print"`
+	Vars              *map[string]string     `json:"vars"                toml:"vars"                yaml:"vars"`
+	Repos             *map[string]repoShadow `json:"repos"               toml:"repos"               yaml:"repos"`
+	Offline           *bool                  `json:"offline"             toml:"offline"             yaml:"offline"`
+	Features          *string                `json:"features"            toml:"features"            yaml:"features"`
+	AllFeatures       *bool                  `json:"all-features"        toml:"all-features"        yaml:"all-features"`
+	NoDefaultFeatures *bool                  `json:"no-default-features" toml:"no-default-features" yaml:"no-default-features"`
 }
 
 // ConfigSchema returns the generated schema for Config.
@@ -95,6 +105,40 @@ func (s *configShadow) applyTo(cfg *Config, _ string, set configulator.SetOrigin
 		cfg.Vars = *s.Vars
 		set("vars", configulator.LayerFile, file)
 	}
+	if s.Repos != nil {
+		out := make(map[string]Repo, len(*s.Repos))
+		for k, esh := range *s.Repos {
+			var e Repo
+			key := "repos." + configQuoteKey(k)
+			if esh.URL != nil {
+				e.URL = *esh.URL
+				set(key+".url", configulator.LayerFile, file)
+			}
+			if esh.Ref != nil {
+				e.Ref = *esh.Ref
+				set(key+".ref", configulator.LayerFile, file)
+			}
+			if esh.Branch != nil {
+				e.Branch = *esh.Branch
+				set(key+".branch", configulator.LayerFile, file)
+			}
+			if esh.Module != nil {
+				e.Module = *esh.Module
+				set(key+".module", configulator.LayerFile, file)
+			}
+			if esh.Web != nil {
+				e.Web = *esh.Web
+				set(key+".web", configulator.LayerFile, file)
+			}
+			out[k] = e
+		}
+		cfg.Repos = out
+		set("repos", configulator.LayerFile, file)
+	}
+	if s.Offline != nil {
+		cfg.Offline = *s.Offline
+		set("offline", configulator.LayerFile, file)
+	}
 	if s.Features != nil {
 		cfg.Features = *s.Features
 		set("features", configulator.LayerFile, file)
@@ -153,6 +197,19 @@ func configApplyEnv(cfg *Config, ec configulator.EnvContext, set configulator.Se
 		cfg.Print = v
 		set("print", configulator.LayerEnv, n)
 	}
+	if n, v, ok := impl.LookupEnv(ec.Getenv, ec.Opts.Prefix, ec.Opts.Separator, "offline"); ok {
+		p, err := strconv.ParseBool(v)
+		if err != nil {
+			return &configulator.ParseError{
+				Err:    err,
+				Path:   "offline",
+				Source: n,
+				Value:  v,
+			}
+		}
+		cfg.Offline = p
+		set("offline", configulator.LayerEnv, n)
+	}
 	if n, v, ok := impl.LookupEnv(ec.Getenv, ec.Opts.Prefix, ec.Opts.Separator, "features"); ok {
 		cfg.Features = v
 		set("features", configulator.LayerEnv, n)
@@ -199,6 +256,7 @@ func configRegisterStdFlags(fs *flag.FlagSet, _ *cstd.Options) error {
 		"module",
 		"jobs",
 		"tags",
+		"offline",
 		"features",
 		"all-features",
 		"no-default-features",
@@ -220,9 +278,10 @@ func configRegisterStdFlags(fs *flag.FlagSet, _ *cstd.Options) error {
 	fs.String(names[0], ".", "directory of the Go module, relative to the repository root")
 	fs.Int64(names[1], 0, "-p of each go command; 0 leaves it to go")
 	fs.String(names[2], "", "comma-separated build tags of each go command and package load")
-	fs.String(names[3], "", "comma-separated Cargo features of each cargo command, as feature or crate/feature")
-	fs.Bool(names[4], false, "enable every feature of each crate that a cargo command builds")
-	fs.Bool(names[5], false, "leave the default feature of each crate off in each cargo command")
+	fs.Bool(names[3], false, "read the repos from the cache alone, with no network")
+	fs.String(names[4], "", "comma-separated Cargo features of each cargo command, as feature or crate/feature")
+	fs.Bool(names[5], false, "enable every feature of each crate that a cargo command builds")
+	fs.Bool(names[6], false, "leave the default feature of each crate off in each cargo command")
 	return nil
 }
 
@@ -249,6 +308,11 @@ func configApplyStdFlags(cfg *Config, fs *flag.FlagSet, _ *cstd.Options, isSet m
 		pv := impl.FlagValue[string](fs, fn)
 		cfg.Tags = pv
 		set("tags", configulator.LayerCLI, "-"+fn)
+	}
+	if fn := "offline"; isSet[fn] {
+		pv := impl.FlagValue[bool](fs, fn)
+		cfg.Offline = pv
+		set("offline", configulator.LayerCLI, "-"+fn)
 	}
 	if fn := "features"; isSet[fn] {
 		pv := impl.FlagValue[string](fs, fn)
@@ -412,6 +476,58 @@ func (s *configShadow) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 				}
 				s.Vars = &out
 			}
+		case "repos":
+			if dec.PeekKind() == jsontext.KindNull {
+				if _, err := dec.ReadToken(); err != nil {
+					return err
+				}
+			} else {
+				open, err := dec.ReadToken()
+				if err != nil {
+					return err
+				}
+				if open.Kind() != jsontext.KindBeginObject {
+					return configJSONError("repos", open, fmt.Errorf("expected an object, got %v", open.Kind()))
+				}
+				out := map[string]repoShadow{}
+				for dec.PeekKind() != jsontext.KindEndObject {
+					kt, err := dec.ReadToken()
+					if err != nil {
+						return err
+					}
+					key := kt.String()
+					ep := "repos" + "." + configQuoteKey(key)
+					et, err := dec.ReadToken()
+					if err != nil {
+						return err
+					}
+					if et.Kind() != jsontext.KindBeginObject {
+						return configJSONError(ep, et, fmt.Errorf("expected an object, got %v", et.Kind()))
+					}
+					var el repoShadow
+					if err := el.decodeJSON(dec, ep); err != nil {
+						return err
+					}
+					out[key] = el
+				}
+				if _, err := dec.ReadToken(); err != nil {
+					return err
+				}
+				s.Repos = &out
+			}
+		case "offline":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindTrue, jsontext.KindFalse:
+				b := v.Bool()
+				s.Offline = &b
+			default:
+				return configJSONError("offline", v, fmt.Errorf("expected a bool, got %v", v.Kind()))
+			}
 		case "features":
 			v, err := dec.ReadToken()
 			if err != nil {
@@ -464,6 +580,94 @@ func (s *configShadow) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 var _ json.UnmarshalerFrom = (*configShadow)(nil)
 
+// decodeJSON decodes the members of an object whose opening brace has
+// been read. path is the object's dotted path.
+func (s *repoShadow) decodeJSON(dec *jsontext.Decoder, path string) error {
+	for {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return err
+		}
+		if tok.Kind() == jsontext.KindEndObject {
+			return nil
+		}
+		switch key := tok.String(); key {
+		case "url":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindString:
+				str := v.String()
+				s.URL = &str
+			default:
+				return configJSONError(path+".url", v, fmt.Errorf("expected a string, got %v", v.Kind()))
+			}
+		case "ref":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindString:
+				str := v.String()
+				s.Ref = &str
+			default:
+				return configJSONError(path+".ref", v, fmt.Errorf("expected a string, got %v", v.Kind()))
+			}
+		case "branch":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindString:
+				str := v.String()
+				s.Branch = &str
+			default:
+				return configJSONError(path+".branch", v, fmt.Errorf("expected a string, got %v", v.Kind()))
+			}
+		case "module":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindString:
+				str := v.String()
+				s.Module = &str
+			default:
+				return configJSONError(path+".module", v, fmt.Errorf("expected a string, got %v", v.Kind()))
+			}
+		case "web":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindString:
+				str := v.String()
+				s.Web = &str
+			default:
+				return configJSONError(path+".web", v, fmt.Errorf("expected a string, got %v", v.Kind()))
+			}
+		default:
+			if reject, _ := json.GetOption(dec.Options(), json.RejectUnknownMembers); reject {
+				return &configulator.UnknownKeyError{Path: path + "." + configQuoteKey(key)}
+			}
+			if err := dec.SkipValue(); err != nil {
+				return err
+			}
+		}
+	}
+}
+
 // configJSONError returns a ParseError for the JSON token v at path.
 func configJSONError(path string, v jsontext.Token, err error) error {
 	return &configulator.ParseError{
@@ -485,6 +689,8 @@ func (c Config) PrintConfig() string {
 	fmt.Fprintf(&b, "depth = %v\n", c.Depth)
 	fmt.Fprintf(&b, "print = %v\n", c.Print)
 	fmt.Fprintf(&b, "vars = %v\n", c.Vars)
+	fmt.Fprintf(&b, "repos = %v\n", c.Repos)
+	fmt.Fprintf(&b, "offline = %v\n", c.Offline)
 	fmt.Fprintf(&b, "features = %v\n", c.Features)
 	fmt.Fprintf(&b, "all-features = %v\n", c.AllFeatures)
 	fmt.Fprintf(&b, "no-default-features = %v\n", c.NoDefaultFeatures)

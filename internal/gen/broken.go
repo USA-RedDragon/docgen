@@ -55,14 +55,20 @@ func (g *Generator) scanLinks(ctx context.Context, written map[string]bool, rend
 
 // valid reports whether the link l of pg reaches a file in the boundary of pg, and
 // its anchor when it has one. A path that starts with / is relative to the
-// repository root, as on GitHub.
+// repository root, as on GitHub. A URL of a file at the commit of a checkout of
+// the run must reach a file of that checkout, and its anchor.
 func (c *linkCheck) valid(pg *page, l links.Link) bool {
 	if l.Undefined || l.Target == "" {
 		return false
 	}
 	path, fragment, local := links.Split(l.Target)
 	if !local {
-		return true
+		full, ok := c.g.remoteFile(l.Target)
+		if !ok {
+			return true
+		}
+		_, fragment, _ = strings.Cut(l.Target, "#")
+		return full != "" && c.exists(full, strings.HasSuffix(strings.Split(l.Target, "#")[0], "/"), decodePath(fragment))
 	}
 	full := pg.path
 	switch {
@@ -74,11 +80,17 @@ func (c *linkCheck) valid(pg *page, l links.Link) bool {
 	if !gomod.Inside(pg.base, full) {
 		return false
 	}
+	return c.exists(full, strings.HasSuffix(path, "/"), fragment)
+}
+
+// exists reports whether the file full exists, as a directory when dir is true,
+// and holds the anchor fragment when that is not "".
+func (c *linkCheck) exists(full string, dir bool, fragment string) bool {
 	info, err := os.Stat(full)
 	if err != nil {
 		return c.written[canonical(full)]
 	}
-	if strings.HasSuffix(path, "/") && !info.IsDir() {
+	if dir && !info.IsDir() {
 		return false
 	}
 	if fragment == "" || info.IsDir() || filepath.Ext(full) != ".md" {

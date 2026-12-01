@@ -15,6 +15,7 @@ import (
 	"github.com/USA-RedDragon/docgen/internal/excerpt"
 	"github.com/USA-RedDragon/docgen/internal/gomod"
 	"github.com/USA-RedDragon/docgen/internal/goprint"
+	"github.com/USA-RedDragon/docgen/internal/remote"
 )
 
 // Settings holds what a nested run reads from the configuration of a copy.
@@ -27,6 +28,8 @@ type Settings struct {
 	Vars map[string]string
 	// VarsFile is the path of the file of Vars, relative to the copy.
 	VarsFile string
+	// Repos holds the repos setting of the copy.
+	Repos map[string]remote.Repo
 }
 
 // checkDepth returns an error when a run at this level can hold no
@@ -131,12 +134,15 @@ func sourceRegions(regions map[regionKey]bool, work, src string) map[regionKey]b
 	return out
 }
 
+// workspaceOff is the GOWORK value that turns workspaces off.
+const workspaceOff = "off"
+
 // sampleWorkspace returns the GOWORK value of a run in the copy at work of the
 // directory src, with the value current in the run around it. A workspace file in
 // src has its place in the copy. Any other file names modules that are not in the
 // copy, so the value is "". An empty value and off stay.
 func sampleWorkspace(current, src, work string) string {
-	if current == "" || current == "off" {
+	if current == "" || current == workspaceOff {
 		return current
 	}
 	if !gomod.Inside(src, current) {
@@ -179,6 +185,7 @@ func (g *Generator) nestedGenerator(ctx context.Context, r *nestedRun, work, ses
 		Print:    g.printAs,
 		Vars:     settings.Vars,
 		VarsFile: settings.VarsFile,
+		Repos:    settings.Repos,
 	})
 	if err != nil {
 		return nil, "", nil, err
@@ -188,6 +195,7 @@ func (g *Generator) nestedGenerator(ctx context.Context, r *nestedRun, work, ses
 	inner.session.SetWorkspace(sampleWorkspace(g.session.Workspace(), g.mod.RootDir(r.root), work))
 	inner.slots = g.slots
 	inner.rust = inner.newRustSet(g.rust.helper)
+	inner.fetcher = g.fetcher
 	inner.depth = g.depth - 1
 	inner.level = g.level + 1
 	if g.printAs != goprint.PrintRaw {

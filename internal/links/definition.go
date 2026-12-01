@@ -7,8 +7,8 @@ import "strings"
 // reads. A definition in a list item counts as a link when a reference uses it,
 // since it renders as nothing.
 type definition struct {
-	label  string
-	link   Link
+	label   string
+	link    Link
 	at      int
 	destEnd int
 	end     int

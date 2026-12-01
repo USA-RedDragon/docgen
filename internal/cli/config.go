@@ -9,6 +9,7 @@ import (
 
 	"github.com/USA-RedDragon/docgen/internal/cargo"
 	"github.com/USA-RedDragon/docgen/internal/goprint"
+	"github.com/USA-RedDragon/docgen/internal/remote"
 	"github.com/USA-RedDragon/docgen/internal/rustsrc"
 )
 
@@ -24,17 +25,68 @@ const maxDepth = 8
 // root sets them, the DOCGEN_ variables override the file, and the directory
 // argument and the flags override both.
 type Config struct {
-	Docs   string            `name:"docs" flag:"-" default:"." description:"directory to scan for Markdown pages, relative to the repository root"`
-	Module string            `name:"module" default:"." description:"directory of the Go module, relative to the repository root"`
-	Jobs   int               `name:"jobs" default:"0" description:"-p of each go command; 0 leaves it to go"`
-	Tags   string            `name:"tags" description:"comma-separated build tags of each go command and package load"`
-	Depth  int               `name:"depth" flag:"-" default:"1" description:"levels of nested docgen:docgen markers; 0 allows none"`
-	Print  string            `name:"print" flag:"-" default:"go" description:"how a marker with no print= prints a value: go, raw, config, display or debug; raw runs no code"`
-	Vars   map[string]string `name:"vars" flag:"-" env:"-" description:"values of the docgen:var and docgen:text markers, by name"`
+	Docs    string            `name:"docs" flag:"-" default:"." description:"directory to scan for Markdown pages, relative to the repository root"`
+	Module  string            `name:"module" default:"." description:"directory of the Go module, relative to the repository root"`
+	Jobs    int               `name:"jobs" default:"0" description:"-p of each go command; 0 leaves it to go"`
+	Tags    string            `name:"tags" description:"comma-separated build tags of each go command and package load"`
+	Depth   int               `name:"depth" flag:"-" default:"1" description:"levels of nested docgen:docgen markers; 0 allows none"`
+	Print   string            `name:"print" flag:"-" default:"go" description:"how a marker with no print= prints a value: go, raw, config, display or debug; raw runs no code"`
+	Vars    map[string]string `name:"vars" flag:"-" env:"-" description:"values of the docgen:var and docgen:text markers, by name"`
+	Repos   map[string]Repo   `name:"repos" flag:"-" env:"-" description:"other repositories that markers with repo= read, by name"`
+	Offline bool              `name:"offline" description:"read the repos from the cache alone, with no network"`
 
 	Features          string `name:"features" description:"comma-separated Cargo features of each cargo command, as feature or crate/feature"`
 	AllFeatures       bool   `name:"all-features" description:"enable every feature of each crate that a cargo command builds"`
 	NoDefaultFeatures bool   `name:"no-default-features" description:"leave the default feature of each crate off in each cargo command"`
+}
+
+// A Repo is an entry of the repos setting: a repository and the commit of it to
+// read.
+type Repo struct {
+	URL    string `name:"url" description:"git URL of the repository, or a path relative to the repository root"`
+	Ref    string `name:"ref" description:"tag or full commit SHA, a fixed pin"`
+	Branch string `name:"branch" description:"branch whose tip each run reads"`
+	Module string `name:"module" description:"directory of the Go module and Cargo workspace in the repository"`
+	Web    string `name:"web" description:"base URL of the repository on the web, in the layout of GitHub"`
+}
+
+// remoteRepos returns the repos setting in the form of package remote.
+func (c Config) remoteRepos() map[string]remote.Repo {
+	return remoteRepos(c.Repos)
+}
+
+func remoteRepos(repos map[string]Repo) map[string]remote.Repo {
+	if len(repos) == 0 {
+		return nil
+	}
+	out := make(map[string]remote.Repo, len(repos))
+	for name, r := range repos {
+		out[name] = remote.Repo(r)
+	}
+	return out
+}
+
+// checkRepos returns an error for the first entry of repos, in sorted order,
+// that is not valid.
+func checkRepos(repos map[string]Repo) error {
+	for _, name := range slices.Sorted(maps.Keys(repos)) {
+		if !validKey(name) {
+			return fmt.Errorf("repo name %q is not valid; a name holds only letters, digits, _ and -", name)
+		}
+		if err := remote.Repo(repos[name]).Check(); err != nil {
+			return fmt.Errorf("repos: %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// validKey reports whether key is a valid name of a var or a repo.
+func validKey(key string) bool {
+	valid := key != ""
+	for _, r := range key {
+		valid = valid && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-')
+	}
+	return valid
 }
 
 // Validate implements the configulator interface.
@@ -55,6 +107,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := checkVars(c.Vars); err != nil {
+		return err
+	}
+	if err := checkRepos(c.Repos); err != nil {
 		return err
 	}
 	if _, err := cargo.SplitFeatures(c.Features); err != nil {
@@ -84,11 +139,7 @@ func checkPrint(value string) error {
 // not valid.
 func checkVars(vars map[string]string) error {
 	for _, key := range slices.Sorted(maps.Keys(vars)) {
-		valid := key != ""
-		for _, r := range key {
-			valid = valid && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-')
-		}
-		if !valid {
+		if !validKey(key) {
 			return fmt.Errorf("var key %q is not valid; a key holds only letters, digits, _ and -", key)
 		}
 	}

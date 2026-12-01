@@ -29,6 +29,9 @@ type runOptions struct {
 	// rustHelperDir is the gen.Options.RustHelperDir of the run. Tests set
 	// it, so that they do not build into the user cache.
 	rustHelperDir string
+	// repoCacheDir is the gen.Options.RepoCacheDir of the run. Tests set it,
+	// so that they do not fetch into the user cache.
+	repoCacheDir string
 }
 
 // fileOptions returns the options of the config file of the repository at root.
@@ -159,6 +162,9 @@ func runTo(ctx context.Context, dir string, args []string, stdout, stderr io.Wri
 		Settings:      copySettings,
 		RustHelperDir: opts.rustHelperDir,
 		RustHelper:    rustHelper(dir),
+		Repos:         cfg.remoteRepos(),
+		Offline:       cfg.Offline,
+		RepoCacheDir:  opts.repoCacheDir,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "docgen:", err)

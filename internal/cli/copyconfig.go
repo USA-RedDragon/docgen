@@ -14,13 +14,21 @@ import (
 // copyFile holds the keys of the config file of a copy. A nested run reads docs,
 // print and vars. It ignores the others, so their values can be anything.
 type copyFile struct {
-	Docs   *string           `yaml:"docs"`
-	Print  *string           `yaml:"print"`
-	Vars   map[string]string `yaml:"vars"`
-	Module any               `yaml:"module"`
-	Jobs   any               `yaml:"jobs"`
-	Tags   any               `yaml:"tags"`
-	Depth  any               `yaml:"depth"`
+	Docs  *string           `yaml:"docs"`
+	Print *string           `yaml:"print"`
+	Vars  map[string]string `yaml:"vars"`
+	Repos map[string]struct {
+		URL    string `yaml:"url"`
+		Ref    string `yaml:"ref"`
+		Branch string `yaml:"branch"`
+		Module string `yaml:"module"`
+		Web    string `yaml:"web"`
+	} `yaml:"repos"`
+	Offline any `yaml:"offline"`
+	Module  any `yaml:"module"`
+	Jobs    any `yaml:"jobs"`
+	Tags    any `yaml:"tags"`
+	Depth   any `yaml:"depth"`
 
 	Features          any `yaml:"features"`
 	AllFeatures       any `yaml:"all-features"`
@@ -57,6 +65,14 @@ func copySettings(root string) (gen.Settings, error) {
 		return gen.Settings{}, err
 	}
 	s.Vars = f.Vars
+	repos := make(map[string]Repo, len(f.Repos))
+	for name, r := range f.Repos {
+		repos[name] = Repo(r)
+	}
+	if err := checkRepos(repos); err != nil {
+		return gen.Settings{}, err
+	}
+	s.Repos = remoteRepos(repos)
 	if f.Docs != nil {
 		s.Docs = *f.Docs
 	}

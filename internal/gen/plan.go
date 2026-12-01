@@ -27,6 +27,7 @@ type plan struct {
 	// cargo build made, takes a slot of its own.
 	cargoJobs []func(ctx context.Context)
 	nested    map[string]*nestedRun
+	repos     map[string]*repoRun
 	values    []valueReader
 	rustWork  *rustPlan
 	gen       *Generator
@@ -41,6 +42,7 @@ func (g *Generator) newPlan() *plan {
 		tests:    map[string]map[string]bool{},
 		tools:    map[string]*toolRun{},
 		nested:   map[string]*nestedRun{},
+		repos:    map[string]*repoRun{},
 		gen:      g,
 	}
 }
@@ -155,6 +157,9 @@ func (g *Generator) prepare(ctx context.Context, p *plan) (*prepared, error) {
 	}
 	for _, key := range sortedKeys(p.nested) {
 		w.run(func(ctx context.Context) { g.update(ctx, w, p.nested[key]) })
+	}
+	for _, name := range sortedKeys(p.repos) {
+		w.run(func(ctx context.Context) { g.remoteRun(ctx, w, p.repos[name]) })
 	}
 	for _, job := range p.toolJobs {
 		w.run(job)

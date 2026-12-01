@@ -21,7 +21,8 @@ func usedRegions(root string, pages []*page) map[regionKey]bool {
 	used := map[regionKey]bool{}
 	for _, pg := range pages {
 		for _, m := range pg.markers {
-			if h, ok := m.handler.(*codeHandler); ok && h.region != "" {
+			local, ok := localHandler(m.handler)
+			if h, isCode := local.(*codeHandler); ok && isCode && h.region != "" {
 				used[regionKey{canonical(filepath.Join(root, filepath.FromSlash(h.file))), h.region}] = true
 			}
 		}
