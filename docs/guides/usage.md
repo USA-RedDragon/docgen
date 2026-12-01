@@ -114,4 +114,4 @@ Options:
 
 For details, see [`docgen:usage`](../reference/markers.md#docgenusage).
 
-A command that prints nothing has no usage, and the marker is an error that says so. `empty=true` allows an empty block. `exit=` is not accepted on `docgen:usage`.
+A command that prints nothing has no usage, and the marker is an error. `empty=true` allows an empty block. `exit=` is not accepted on `docgen:usage`.

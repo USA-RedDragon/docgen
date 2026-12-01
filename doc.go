@@ -113,7 +113,7 @@
 // The output must be the same on each run, or check fails.
 //
 // Output with nothing in it, or only white space, is an error, so that a block
-// never ships empty by mistake. The error names the marker, says that the
+// never ships empty by mistake. The error names the marker, states that the
 // command printed nothing on stdout, and holds what it wrote to standard error.
 // This covers `cmd=`, `exec=`, `test=` (an Example with an empty `// Output:`
 // comment), `example=`, `bin=` and `doctest=` (a doctest with no code), and
@@ -128,7 +128,7 @@
 //     number from 0 to 255, with no sign and no leading zero. The command must
 //     end with exactly that exit status, and any other status, 0 included, is an
 //     error that names the expected and the actual status and shows the output.
-//     `exit=0` is allowed: it asks for success and the combined output. With
+//     `exit=0` is allowed: it requires success and gives the combined output. With
 //     `exit=`, the block holds the standard output and the standard error
 //     together, in the order the program wrote them, since both go through one
 //     pipe as a terminal shows them. Without `exit=`, a nonzero exit status is an
@@ -1053,7 +1053,7 @@
 // such as `version` must print a usage line or a flag line, such as
 // `usage: tool version`.
 //
-// Output with nothing in it is an error that says the command printed nothing
+// Output with nothing in it is an error stating that the command printed nothing
 // on stdout or stderr. `empty=true` allows it, and the block is then empty.
 // `exit=` is an error on `docgen:usage`, which has its own rules for the exit
 // status.

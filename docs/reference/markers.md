@@ -37,10 +37,10 @@ The arguments:
 
 The output must be the same on each run, or check fails.
 
-Output with nothing in it, or only white space, is an error, so that a block never ships empty by mistake. The error names the marker, says that the command printed nothing on stdout, and holds what it wrote to standard error. This covers `cmd=`, `exec=`, `test=` (an Example with an empty `// Output:` comment), `example=`, `bin=` and `doctest=` (a doctest with no code), and `docgen:usage`. A command such as `cd dir && tool; true` that fails and writes only to standard error is the usual cause. These two arguments change the rules:
+Output with nothing in it, or only white space, is an error, so that a block never ships empty by mistake. The error names the marker, states that the command printed nothing on stdout, and holds what it wrote to standard error. This covers `cmd=`, `exec=`, `test=` (an Example with an empty `// Output:` comment), `example=`, `bin=` and `doctest=` (a doctest with no code), and `docgen:usage`. A command such as `cd dir && tool; true` that fails and writes only to standard error is the usual cause. These two arguments change the rules:
 
   - `empty=true` allows empty output, and the block is then empty. It does not require empty output: output that is not empty is shown as usual. The default is `empty=false`.
-  - `exit=<n>` goes with `cmd=`, `exec=`, `example=` and `bin=`. `n` is a whole number from 0 to 255, with no sign and no leading zero. The command must end with exactly that exit status, and any other status, 0 included, is an error that names the expected and the actual status and shows the output. `exit=0` is allowed: it asks for success and the combined output. With `exit=`, the block holds the standard output and the standard error together, in the order the program wrote them, since both go through one pipe as a terminal shows them. Without `exit=`, a nonzero exit status is an error and the block holds the standard output only. A program that a signal ended is an error with `exit=` too. The empty rule applies to the combined output. `exit=` with `test=`, `doctest=` or `docgen:usage` is an error.
+  - `exit=<n>` goes with `cmd=`, `exec=`, `example=` and `bin=`. `n` is a whole number from 0 to 255, with no sign and no leading zero. The command must end with exactly that exit status, and any other status, 0 included, is an error that names the expected and the actual status and shows the output. `exit=0` is allowed: it requires success and gives the combined output. With `exit=`, the block holds the standard output and the standard error together, in the order the program wrote them, since both go through one pipe as a terminal shows them. Without `exit=`, a nonzero exit status is an error and the block holds the standard output only. A program that a signal ended is an error with `exit=` too. The empty rule applies to the combined output. `exit=` with `test=`, `doctest=` or `docgen:usage` is an error.
 
 A marker with `crate=` is for Rust (see Rust crates). A marker with `crate=` and any of `cmd=`, `exec=`, `test=` or `pkg=` is an error, and so is one with `example=`, `bin=`, `doctest=` or `args=` and no `crate=`. It has exactly one of these:
 
@@ -3407,7 +3407,7 @@ With `crate=`, the command is a binary of a Cargo package (see Rust crates), not
 
 A build failure, a panic, an exit status other than 0, 1 or 2, or output with no line that starts with usage, in any letter case, and no flag line, is an error. This also applies to arguments that do not ask for help, so a command such as `version` must print a usage line or a flag line, such as `usage: tool version`.
 
-Output with nothing in it is an error that says the command printed nothing on stdout or stderr. `empty=true` allows it, and the block is then empty. `exit=` is an error on `docgen:usage`, which has its own rules for the exit status.
+Output with nothing in it is an error stating that the command printed nothing on stdout or stderr. `empty=true` allows it, and the block is then empty. `exit=` is an error on `docgen:usage`, which has its own rules for the exit status.
 
 With `repo=`, `cmd=` is a directory of the repository of that entry of the `repos` setting and `crate=` a package of its Cargo workspace (see Remote repositories).
 <!-- /docgen:doc -->

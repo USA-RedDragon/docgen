@@ -206,7 +206,7 @@ For all options, see [`docgen:output`](../reference/markers.md#docgenoutput).
 
 ## Troubleshooting
 
-An output block that would be empty is an error, so a page never ships an empty code block. The error says that the command printed nothing on stdout and shows what it wrote to standard error. A command like `cd tools && tool run; true` that fails and prints only an error message gives this error, because `; true` hides the failure and the message is on standard error.
+An output block that would be empty is an error, so a page never ships an empty code block. The error states that the command printed nothing on stdout and shows what it wrote to standard error. A command like `cd tools && tool run; true` that fails and prints only an error message gives this error, because `; true` hides the failure and the message is on standard error.
 
 - To show a command that fails on purpose, add `exit=<n>`, the exit status that it must end with. Any other status is an error that names the expected and the actual status. The block then holds the standard output and the standard error together, in the order the program wrote them, as a terminal shows them. `exit=` works with `cmd=`, `exec=`, `example=` and `bin=`.
 - To show output that is meant to be empty, add `empty=true`. It allows empty output and does not require it.
