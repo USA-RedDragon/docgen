@@ -18,7 +18,8 @@ import (
 )
 
 // A doctestBatch is the doctests of one crate that the markers of a run show.
-// One cargo test runs them all.
+// One cargo test runs them all, with cargo.Runner.RunAlone, since rustdoc
+// reads the libraries in the target directory after cargo unlocks it.
 type doctestBatch struct {
 	crate   string
 	feats   cargo.Features
@@ -138,7 +139,7 @@ func (b *doctestBatch) run(ctx context.Context, g *Generator) {
 	args := append(doctestArgs(b.crate, flags), "--")
 	args = append(args, sortedKeys(filters)...)
 	fmt.Fprintf(g.log, "docgen: running %d doctests of %s\n", len(b.items), b.crate)
-	out, errOut, runErr := g.rust.runner.Run(ctx, ws.Root, args...)
+	out, errOut, runErr := g.rust.runner.RunAlone(ctx, ws.Root, args...)
 	if errors.Is(runErr, cargo.ErrNotFound) {
 		b.fail(runErr)
 		return
@@ -205,7 +206,7 @@ func (b *doctestBatch) show(ws *cargo.Workspace, item string, tests []doctest, r
 // listDoctests returns the paths of the doctests of crate with the cargo flags flags, or nil when cargo
 // cannot list them.
 func (g *Generator) listDoctests(ctx context.Context, ws *cargo.Workspace, crate string, flags []string) []string {
-	out, _, err := g.rust.runner.Run(ctx, ws.Root, append(doctestArgs(crate, flags), "--", "--list")...)
+	out, _, err := g.rust.runner.RunAlone(ctx, ws.Root, append(doctestArgs(crate, flags), "--", "--list")...)
 	if err != nil {
 		return nil
 	}

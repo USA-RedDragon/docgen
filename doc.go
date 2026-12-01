@@ -1270,7 +1270,12 @@
 // your `target` directory. The markers of one run read the workspace once and
 // build each binary and example once. Each cargo command, and each program that
 // a cargo build made, counts toward the limit on commands at once, as a go
-// command does. Each one stops after 10 minutes, the limit of a run of a Go
+// command does. The cargo commands of a run build at the same time into one
+// target directory, but a doctest run waits for the others to end and runs
+// alone: rustdoc reads the libraries of the dependencies after cargo unlocks
+// the target directory, and another command that rebuilt one of them then would
+// fail the doctests with `extern location ... does not exist`. Programs that a
+// cargo build made still run next to it. Each one stops after 10 minutes, the limit of a run of a Go
 // example, since a cold build of a crate with many dependencies can take longer
 // than the 5 minutes of a Go build. A `jobs` value other than 0 is the
 // `CARGO_BUILD_JOBS` of each command.

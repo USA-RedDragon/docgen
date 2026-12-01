@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/proc"
@@ -23,6 +24,7 @@ const TargetDirName = "cargo-target"
 // A Runner runs cargo commands. Each command builds into a target directory
 // in the temporary directory of Session, never into a target directory of the
 // user, and has the process group, cancellation and wait rules of proc.Run.
+// Use a Runner by pointer; a copy has its own lock of the target directory.
 type Runner struct {
 	// Session holds the temporary directory of the run. It must not be nil.
 	Session *gocmd.Session
@@ -37,6 +39,10 @@ type Runner struct {
 	// Environ is the environment each command starts from. A nil Environ is
 	// the environment of the process.
 	Environ []string
+
+	// target is held shared by each command of Run and exclusively by each
+	// command of RunAlone.
+	target sync.RWMutex
 }
 
 func (r *Runner) cargo() string {
@@ -100,21 +106,45 @@ func (r *Runner) Env(extra ...string) ([]string, error) {
 
 // Run runs cargo with args in dir and returns its standard output and standard
 // error. A cargo that is not on PATH gives ErrNotFound. A build command should
-// pass --locked, so that it cannot change Cargo.lock; see LockedError.
+// pass --locked, so that it cannot change Cargo.lock; see LockedError. Commands
+// of Run run at the same time as each other, but not with a command of
+// RunAlone.
 func (r *Runner) Run(ctx context.Context, dir string, args ...string) (string, string, error) {
 	if err := r.Check(); err != nil {
 		return "", "", err
 	}
-	return r.Exec(ctx, dir, r.cargo(), args...)
+	return r.exec(ctx, r.target.RLock, r.target.RUnlock, dir, r.cargo(), args...)
+}
+
+// RunAlone is Run for a command that reads the target directory after cargo
+// lets go of its own lock on it, such as cargo test --doc: rustdoc reads the
+// libraries of the dependencies after cargo has built them and unlocked the
+// build directory, so another cargo command that rebuilds one of them at that
+// time makes the doctests fail with "extern location ... does not exist". No
+// other command of Run or RunAlone runs while it does.
+func (r *Runner) RunAlone(ctx context.Context, dir string, args ...string) (string, string, error) {
+	if err := r.Check(); err != nil {
+		return "", "", err
+	}
+	return r.exec(ctx, r.target.Lock, r.target.Unlock, dir, r.cargo(), args...)
 }
 
 // Exec runs the program name with args in dir, with the environment of Env, as
 // Run runs cargo: in one slot of Acquire and with the limit
 // gocmd.ExampleTimeout. Use it for a program that is not cargo, such as one
-// that a cargo build made. A cold build of a crate with many dependencies takes
-// longer than gocmd.ToolTimeout, so the limit of each command is that of a run
-// of a Go example.
+// that a cargo build made; it does not wait for a command of RunAlone. A cold
+// build of a crate with many dependencies takes longer than gocmd.ToolTimeout,
+// so the limit of each command is that of a run of a Go example.
 func (r *Runner) Exec(ctx context.Context, dir, name string, args ...string) (string, string, error) {
+	return r.exec(ctx, nil, nil, dir, name, args...)
+}
+
+// exec runs the program name in one slot of Acquire, and then, when lock is
+// not nil, with the lock of the target directory that lock takes and unlock
+// releases. The slot comes first: a command that holds the lock waits for
+// nothing but its process, so a command that waits for the lock with a slot
+// cannot keep a holder of the lock from its slot.
+func (r *Runner) exec(ctx context.Context, lock, unlock func(), dir, name string, args ...string) (string, string, error) {
 	env, err := r.Env()
 	if err != nil {
 		return "", "", err
@@ -125,6 +155,13 @@ func (r *Runner) Exec(ctx context.Context, dir, name string, args ...string) (st
 			return "", "", err
 		}
 		defer release()
+	}
+	if lock != nil {
+		lock()
+		defer unlock()
+		if err := context.Cause(ctx); err != nil {
+			return "", "", err
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
 	defer cancel()
