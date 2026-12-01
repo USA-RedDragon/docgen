@@ -1,0 +1,24 @@
+docs: docs
+vars:
+  team: N0CALL
+repos:
+  upstream:
+    url: upstream.bundle
+    ref: v1.0.0
+    web: https://github.com/example/upstream
+  upstream-sha:
+    url: upstream.bundle
+    ref: bd01ec4f2bad672f15222a2f137de246ba99a70b
+    web: https://github.com/example/upstream
+  upstream-main:
+    url: upstream.bundle
+    branch: main
+    web: https://github.com/example/upstream
+  upstream-rust:
+    url: upstream.bundle
+    ref: v1.0.0
+    module: rust
+  upstream-settings:
+    url: upstream.bundle
+    ref: v1.0.0
+    module: settings

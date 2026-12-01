@@ -1,0 +1,3 @@
+- Module: <!-- docgen:gomod repo=upstream field=module --><!-- /docgen:gomod -->
+- Toolchain of the tool: <!-- docgen:gomod repo=upstream field=toolchain file=cmd/tool/go.mod --><!-- /docgen:gomod -->
+- Crate version: <!-- docgen:cargo repo=upstream-rust field=package.version crate=core-a --><!-- /docgen:cargo -->

@@ -1,0 +1,4 @@
+docs: docs
+module: v2
+vars:
+  version: v1.2.3

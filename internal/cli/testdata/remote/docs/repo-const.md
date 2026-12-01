@@ -1,0 +1,3 @@
+- Go: <!-- docgen:const repo=upstream pkg=machine name=DefaultWait --><!-- /docgen:const -->
+- C: <!-- docgen:const repo=upstream file=native/limits.h name=LAMP_PORT --><!-- /docgen:const -->
+- Rust: <!-- docgen:const repo=upstream-rust crate=core-a name=limits::MAX_JOBS --><!-- /docgen:const -->
