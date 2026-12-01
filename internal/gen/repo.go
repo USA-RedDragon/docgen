@@ -153,6 +153,7 @@ func (g *Generator) remoteRun(ctx context.Context, w *pool, r *repoRun) {
 	inner.rust.features = g.rust.features
 	inner.level = g.level
 	inner.fetcher = g.fetcher
+	inner.offline = g.offline
 	inner.origin = &origin{name: r.name, web: r.repo.WebBase(), sha: r.co.SHA, repo: r.repo, root: g.mod.Root}
 	r.gen = inner
 	p := inner.newPlan()

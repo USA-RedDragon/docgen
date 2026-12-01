@@ -60,6 +60,8 @@ type Generator struct {
 	// origin is the repository of a Generator for the checkout of an entry of
 	// the repos setting, and nil for a Generator of the repository of the run.
 	origin *origin
+	// offline is the offline setting: no network, so no warm-up of the caches.
+	offline bool
 	// trees holds the checkouts that the links of the pages can point into.
 	trees []remoteTree
 }
@@ -105,7 +107,9 @@ type Options struct {
 	RustHelper string
 	// Repos holds the entries of the repos setting, by name.
 	Repos map[string]remote.Repo
-	// Offline makes the repos of Repos come from the cache alone.
+	// Offline makes the repos of Repos come from the cache alone, and skips the
+	// download of the Go modules and Cargo crates that a page with exec= markers
+	// starts with.
 	Offline bool
 	// RepoCacheDir holds the checkouts of the repos, and "" means repos in the
 	// docgen directory of the user cache.
@@ -164,6 +168,7 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 		vars:     opts.Vars,
 		varsFile: opts.VarsFile,
 		repos:    opts.Repos,
+		offline:  opts.Offline,
 	}
 	g.fetcher = &remote.Fetcher{CacheDir: opts.RepoCacheDir, Offline: opts.Offline, Log: g.log, TempDir: g.session.TempDir}
 	g.rust = g.newRustSet(&rustsrc.Helper{CacheDir: opts.RustHelperDir, Bin: opts.RustHelper})

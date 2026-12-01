@@ -150,12 +150,28 @@ func (g *Generator) prepare(ctx context.Context, p *plan) (*prepared, error) {
 		runs = append(runs, r)
 	}
 	slices.SortFunc(runs, func(a, b programRun) int { return strings.Compare(a.String(), b.String()) })
-	for _, r := range runs {
+	start := func(r programRun) {
 		w.run(func(ctx context.Context) {
 			result := g.runProgram(ctx, r)
 			mu.Lock()
 			defer mu.Unlock()
 			res.programs[r] = result
+		})
+	}
+	var shells []programRun
+	for _, r := range runs {
+		if r.command != "" && !g.offline {
+			shells = append(shells, r)
+			continue
+		}
+		start(r)
+	}
+	if len(shells) > 0 {
+		w.runFree(func(ctx context.Context) {
+			g.warmCaches(ctx)
+			for _, r := range shells {
+				start(r)
+			}
 		})
 	}
 	if g.mod.Path != "" {
