@@ -32,7 +32,7 @@ The output of a program, a command or an Example, or the checked code of a Rust 
 The arguments:
 
   - `cmd=` is the standard output of `go run` on the Go program in that directory, relative to the repository root, from its nearest `go.mod`.
-  - `exec=` is the standard output of a shell command, run with `sh -c` in the repository root. A nonzero exit status is an error.
+  - `exec=` is the standard output of a shell command, run with `sh -c` in the repository root. A nonzero exit status is an error. When a page has an `exec=` marker, docgen first runs `go mod download` in the Go module and `cargo fetch --locked` in the Cargo workspace, once for the run, so that a command that builds or runs code does not print `go: downloading` lines of a cold cache, which `exit=` would show. The `offline` setting skips this, and a download that fails is a warning on standard error.
   - `test=` is the expected output of an Example function, as written in its `// Output:` comment. `go test` fails when the real output differs, so the page cannot hold wrong output. Give the package and the function, such as `test=machine.ExampleLamp`. `test=machine.Example` is the Example of the package itself.
 
 The output must be the same on each run, or check fails.
@@ -4176,7 +4176,7 @@ docgen runs `git` from the `PATH`, so these markers need git. It fetches the one
 
 A tag or a SHA in the cache reads no network. A tag is a fixed pin, so a tag that moves on the server keeps the commit of its first fetch. A branch reads its tip with `git ls-remote` on each run, so the result of check can change after a push to that branch, with no change in this repository. Pin a tag or a SHA in a repository whose CI runs check, and let Renovate move the pin.
 
-The `offline` setting, `DOCGEN_OFFLINE=1` or `-offline` reads the cache alone, as `GOPROXY=off` does for Go modules. A tag or a SHA that is not in the cache is an error with the hint to run once with the network. A branch is the tip of the last run with the network, with a notice on standard error that names its SHA, and an error when no run has read it.
+The `offline` setting, `DOCGEN_OFFLINE=1` or `-offline` reads the cache alone, as `GOPROXY=off` does for Go modules. It also skips the download of the Go modules and the Cargo crates that a page with `exec=` markers starts with. A tag or a SHA that is not in the cache is an error with the hint to run once with the network. A branch is the tip of the last run with the network, with a notice on standard error that names its SHA, and an error when no run has read it.
 
 git runs with your environment, so your git config, credential helpers and SSH keys apply, and with `GIT_TERMINAL_PROMPT=0`, so a missing credential is an error, not a prompt. docgen adds no token to a URL. A message shows a URL with its password as `xxxxx`. Do not put a token in `url`, since the file is committed. A failed fetch is an error that names the entry and the URL, with the standard error of git.
 

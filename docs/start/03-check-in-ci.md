@@ -85,6 +85,8 @@ jobs:
 
 The first run builds the helper that reads Rust code with your `cargo`, which compiles `syn`. The action caches that build, keyed by the helper source and the `rustc` version, and the cargo registry, keyed by `Cargo.lock`. docgen names the needed Rust version when `rustc` is too old. To let the action install the toolchain, use `rust-toolchain: stable` in `with:` and drop the setup step. Pin an action by commit SHA, as the Rust step does, if your policy asks for it.
 
+A cold CI runner has empty Go and Cargo caches. When a page has a `docgen:output exec=` marker, docgen runs `go mod download` and `cargo fetch --locked` once before the command, so a command that builds code, with `exit=` showing its standard error, never prints `go: downloading` lines that a warm local cache hides. No warm-up step is needed in the workflow. Offline runs skip it.
+
 ## Comment on the pull request
 
 With `comment: true`, a `check` run on a `pull_request` event also puts the result in one comment on the pull request. The job needs `pull-requests: write`:

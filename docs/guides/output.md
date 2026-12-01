@@ -44,6 +44,8 @@ true
 
 `cmd=` runs the Go program in any directory of the repository. `exec=` runs a shell command in the repository root.
 
+Before the first `exec=` command of a run, docgen downloads the Go modules (`go mod download`) and the Cargo crates (`cargo fetch --locked`) of the repository, once. A command that builds or runs code, with `exit=` showing its standard error, then prints the same on a cold CI cache as on a warm one, with no `go: downloading` lines. The `offline` setting skips the download.
+
 <!-- site:editor -->
 <!-- docgen:code file=internal/cli/testdata/repo/v2/examples/hello/main.go symbol=main -->
 ```go

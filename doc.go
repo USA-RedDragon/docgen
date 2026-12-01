@@ -73,7 +73,8 @@
 //   - `repos` names the other repositories that markers with `repo=` read. Only
 //     the file sets it. See Remote repositories.
 //   - `offline` is `true` or `false`, and the default is `false`. With `true`, the
-//     repositories of `repos` come from the cache alone. `DOCGEN_OFFLINE=1` and
+//     repositories of `repos` come from the cache alone, and docgen does not download
+//     the Go modules and Cargo crates for `exec=` markers. `DOCGEN_OFFLINE=1` and
 //     `-offline` set it too. See Remote repositories.
 //
 // `check -diff` prints a unified diff of each stale page and generated file to
@@ -103,7 +104,12 @@
 //   - `cmd=` is the standard output of `go run` on the Go program in that
 //     directory, relative to the repository root, from its nearest `go.mod`.
 //   - `exec=` is the standard output of a shell command, run with `sh -c` in the
-//     repository root. A nonzero exit status is an error.
+//     repository root. A nonzero exit status is an error. When a page has an
+//     `exec=` marker, docgen first runs `go mod download` in the Go module and
+//     `cargo fetch --locked` in the Cargo workspace, once for the run, so that a
+//     command that builds or runs code does not print `go: downloading` lines
+//     of a cold cache, which `exit=` would show. The `offline` setting skips
+//     this, and a download that fails is a warning on standard error.
 //   - `test=` is the expected output of an Example function, as written in its
 //     `// Output:` comment. `go test` fails when the real output differs, so the
 //     page cannot hold wrong output. Give the package and the function, such as
@@ -1282,7 +1288,8 @@
 // repository whose CI runs check, and let Renovate move the pin.
 //
 // The `offline` setting, `DOCGEN_OFFLINE=1` or `-offline` reads the cache alone,
-// as `GOPROXY=off` does for Go modules. A tag or a SHA that is not in the cache is
+// as `GOPROXY=off` does for Go modules. It also skips the download of the Go
+// modules and the Cargo crates that a page with `exec=` markers starts with. A tag or a SHA that is not in the cache is
 // an error with the hint to run once with the network. A branch is the tip of the last
 // run with the network, with a notice on standard error that names its SHA, and an
 // error when no run has read it.
@@ -1620,7 +1627,8 @@
 // `go env -w GOFLAGS`.
 //
 // `DOCGEN_OFFLINE=1` makes the repositories of the `repos` setting come from the
-// cache alone; see Remote repositories. git runs with your environment and
+// cache alone, and skips the download of the Go modules and Cargo crates of
+// `exec=` markers; see Remote repositories. git runs with your environment and
 // `GIT_TERMINAL_PROMPT=0`.
 //
 // `GOTMPDIR` is a new directory for each run, below docgen in the user cache
