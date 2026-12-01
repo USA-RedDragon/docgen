@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: USA-RedDragon/docgen@v0.2.0
+      - uses: USA-RedDragon/docgen@v0.2.1
 ```
 <!-- /docgen:text -->
 
@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - uses: USA-RedDragon/docgen@v0.2.0
+      - uses: USA-RedDragon/docgen@v0.2.1
 ```
 <!-- /docgen:text -->
 
@@ -103,7 +103,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: USA-RedDragon/docgen@v0.2.0
+      - uses: USA-RedDragon/docgen@v0.2.1
         with:
           comment: true
 ```
@@ -143,7 +143,7 @@ In your repository, run docgen by its version:
 <!-- docgen:text text="- name: Check the generated parts of the docs\n  run: go run github.com/USA-RedDragon/docgen@{version} check" code=yaml -->
 ```yaml
 - name: Check the generated parts of the docs
-  run: go run github.com/USA-RedDragon/docgen@v0.2.0 check
+  run: go run github.com/USA-RedDragon/docgen@v0.2.1 check
 ```
 <!-- /docgen:text -->
 
