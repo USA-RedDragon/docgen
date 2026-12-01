@@ -159,6 +159,8 @@ func kindHandler(kind string) handler {
 		return &langHandler{goH: &configulatorHandler{}, rustH: &rustConfigulatorHandler{}}
 	case "docgen":
 		return &docgenHandler{}
+	case "include":
+		return &includeHandler{}
 	case "var":
 		return &varHandler{}
 	case "text":
