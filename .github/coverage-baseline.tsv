@@ -46,16 +46,16 @@ internal/gen/help.go	65	58
 internal/gen/include.go	178	165
 internal/gen/marks.go	68	60
 internal/gen/modfile.go	21	20
-internal/gen/nested.go	97	90
+internal/gen/nested.go	98	91
 internal/gen/output.go	77	74
 internal/gen/outrules.go	22	22
-internal/gen/plan.go	80	79
+internal/gen/plan.go	91	90
 internal/gen/pool.go	37	35
 internal/gen/print.go	21	20
 internal/gen/program.go	76	71
 internal/gen/reference.go	21	21
 internal/gen/render.go	95	95
-internal/gen/repo.go	105	97
+internal/gen/repo.go	106	98
 internal/gen/roots.go	29	29
 internal/gen/rust.go	18	18
 internal/gen/rustconfig.go	142	133
@@ -72,6 +72,7 @@ internal/gen/unused.go	77	73
 internal/gen/usage.go	51	51
 internal/gen/values.go	116	107
 internal/gen/var.go	15	15
+internal/gen/warm.go	29	28
 internal/gen/write.go	16	13
 internal/gocmd/gocmd.go	41	41
 internal/gocmd/session.go	71	64
