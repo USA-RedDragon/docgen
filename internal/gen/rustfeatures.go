@@ -11,6 +11,9 @@ import (
 // valueFalse is the false value of a boolean argument of a marker.
 const valueFalse = "false"
 
+// valueTrue is the true value of a boolean argument of a marker.
+const valueTrue = "true"
+
 const (
 	argFeatures  = "features"
 	argAllFeat   = "allfeatures"
@@ -53,7 +56,7 @@ func featureBool(a *marker.Args, key string, count *int) (value, has bool) {
 	}
 	*count++
 	switch v {
-	case "true":
+	case valueTrue:
 		return true, true
 	case valueFalse:
 		return false, true

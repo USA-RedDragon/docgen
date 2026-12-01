@@ -30,7 +30,7 @@ type outputRules struct {
 func (o *outputRules) bind(a *marker.Args) {
 	if v, ok := a.Shared(argEmpty); ok {
 		switch v {
-		case "true":
+		case valueTrue:
 			o.empty = true
 		case valueFalse:
 		default:

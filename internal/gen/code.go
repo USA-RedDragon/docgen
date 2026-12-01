@@ -57,7 +57,7 @@ func (h *codeHandler) Bind(a *marker.Args) {
 	}
 	a.NonEmpty("lines", "symbol", "region")
 	if v, ok := a.Optional("raw"); ok {
-		if v != "true" {
+		if v != valueTrue {
 			a.Fail("raw= can only be true")
 		}
 		h.raw = true
