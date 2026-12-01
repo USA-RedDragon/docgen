@@ -170,6 +170,10 @@ func (f *Fetcher) Fetch(ctx context.Context, name string, r Repo, root string) (
 	}
 	f.mu.Unlock()
 	ft.once.Do(func() {
+		if unsupported != "" {
+			ft.err = fmt.Errorf("repo %s (%s): %s", name, Redact(r.URL), unsupported)
+			return
+		}
 		ft.co, ft.err = f.fetch(ctx, u, local, r)
 		if ft.err != nil {
 			ft.err = fmt.Errorf("repo %s (%s): %w", name, Redact(r.URL), ft.err)
