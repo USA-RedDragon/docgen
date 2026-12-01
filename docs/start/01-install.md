@@ -33,7 +33,7 @@ To give everyone and CI the same version, run docgen with a version in place of 
 
 <!-- docgen:text text="go run github.com/USA-RedDragon/docgen@{version} check" code=sh -->
 ```sh
-go run github.com/USA-RedDragon/docgen@v0.2.1 check
+go run github.com/USA-RedDragon/docgen@v0.2.2 check
 ```
 <!-- /docgen:text -->
 
@@ -41,7 +41,7 @@ Use a `go:generate` line to run it with your other generators:
 
 <!-- docgen:text text="//go:generate go run github.com/USA-RedDragon/docgen@{version} update" code=go -->
 ```go
-//go:generate go run github.com/USA-RedDragon/docgen@v0.2.1 update
+//go:generate go run github.com/USA-RedDragon/docgen@v0.2.2 update
 ```
 <!-- /docgen:text -->
 
@@ -51,7 +51,7 @@ A `tool` directive also pins a version:
 
 <!-- docgen:text text="go get -tool github.com/USA-RedDragon/docgen@{version}\ngo tool docgen check" code=sh -->
 ```sh
-go get -tool github.com/USA-RedDragon/docgen@v0.2.1
+go get -tool github.com/USA-RedDragon/docgen@v0.2.2
 go tool docgen check
 ```
 <!-- /docgen:text -->

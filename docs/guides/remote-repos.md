@@ -424,7 +424,7 @@ steps:
   - uses: actions/checkout@v7
   - name: Let git read the other repository
     run: git config --global url."https://x-access-token:${{ secrets.DOCS_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
-  - uses: USA-RedDragon/docgen@v0.2.1
+  - uses: USA-RedDragon/docgen@v0.2.2
 ```
 <!-- /docgen:text -->
 

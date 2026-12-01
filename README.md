@@ -15,7 +15,7 @@ go install github.com/USA-RedDragon/docgen@latest
 - Go repository: needs `go` on the `PATH`, and a `go.mod`. Markers that use no Go code, such as a YAML excerpt, need neither.
 - Rust repository: needs `cargo` on the `PATH` with stable Rust, and a Cargo workspace. It needs no Go and no `go.mod`, so the release binary is enough.
 - A repository with both needs both.
-- GitHub Action: <!-- docgen:text text="`uses: USA-RedDragon/docgen@{version}`" -->`uses: USA-RedDragon/docgen@v0.2.1`<!-- /docgen:text -->. See [Check the docs in CI](docs/start/03-check-in-ci.md#add-the-github-action).
+- GitHub Action: <!-- docgen:text text="`uses: USA-RedDragon/docgen@{version}`" -->`uses: USA-RedDragon/docgen@v0.2.2`<!-- /docgen:text -->. See [Check the docs in CI](docs/start/03-check-in-ci.md#add-the-github-action).
 - pre-commit hook: `id: docgen-check` of the repository `https://github.com/USA-RedDragon/docgen`, or `docgen-check-system` for a Rust repository with no Go. See [Use pre-commit](docs/guides/pre-commit.md).
 
 ## Getting started
