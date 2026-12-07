@@ -1,8 +1,48 @@
 package marker
 
 import (
+	"bytes"
+	"fmt"
 	"strings"
 )
+
+// CheckGenerated returns an error when content, as the body of m, holds a
+// comment in the form of a docgen tag, a marker or a region mark, or an HTML
+// comment with no end, outside code. Wrap would change the first and the
+// second would swallow the close tag of m.
+func (m Marker) CheckGenerated(content string) error {
+	masked := maskCode(content, scope{inBody: true, indent: m.indent, closeTag: m.closeTag(), generated: true})
+	if loc := tagLike.FindIndex(masked); loc != nil {
+		return fmt.Errorf("the text holds the comment %s, which would be a docgen marker or region mark in the page", commentAt(content, loc[0]))
+	}
+	for from := 0; ; {
+		i := bytes.Index(masked[from:], []byte("<!--"))
+		if i < 0 {
+			return nil
+		}
+		at := from + i
+		if !bytes.Contains(masked[at+4:], []byte("-->")) {
+			return fmt.Errorf("the text holds the HTML comment %s, which has no end and would hide the rest of the page", commentAt(content, at))
+		}
+		from = at + 4
+	}
+}
+
+// commentAt returns the line of text from offset at, to the end of the comment
+// there when that ends on the line.
+func commentAt(text string, at int) string {
+	if at > 0 && text[at-1] == '\\' {
+		at--
+	}
+	line := text[at:]
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	if i := strings.Index(line, "-->"); i >= 0 {
+		line = line[:i+3]
+	}
+	return strings.TrimSpace(line)
+}
 
 // Wrap returns content as the body of m: as is for an inline marker, and
 // otherwise on the lines between the open and the close tag. Outside code, each
@@ -12,6 +52,9 @@ func (m Marker) Wrap(content string) string {
 	body := content
 	if !m.inline {
 		body = "\n" + strings.TrimRight(content, "\n") + "\n"
+		if content == "" {
+			body = "\n"
+		}
 	}
 	for {
 		next := m.neutralize(body)

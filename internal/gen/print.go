@@ -12,7 +12,10 @@ import (
 	"github.com/USA-RedDragon/docgen/internal/types"
 )
 
-const argCode = "code"
+const (
+	argCode  = "code"
+	kindText = "text"
+)
 
 // valueArgs holds the print= and code= arguments of a marker with a value:
 // docgen:const, docgen:config, docgen:var, docgen:gomod and docgen:cargo. printAs is the

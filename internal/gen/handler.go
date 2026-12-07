@@ -120,7 +120,7 @@ func (h *langHandler) Bind(a *marker.Args) {
 func newHandler(kind string) handler {
 	h := kindHandler(kind)
 	switch kind {
-	case "var", "text":
+	case "var", kindText:
 		return &noRepoHandler{handler: h, why: "its values come from the vars of the config file"}
 	}
 	if h == nil {
@@ -163,7 +163,7 @@ func kindHandler(kind string) handler {
 		return &includeHandler{}
 	case "var":
 		return &varHandler{}
-	case "text":
+	case kindText:
 		return &textHandler{}
 	}
 	return nil

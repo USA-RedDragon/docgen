@@ -6,7 +6,6 @@ import (
 	"go/doc"
 	"strings"
 
-	"github.com/USA-RedDragon/docgen/internal/markdown"
 	"github.com/USA-RedDragon/docgen/internal/marker"
 )
 
@@ -33,6 +32,7 @@ type outputHandler struct {
 
 func (h *outputHandler) Bind(a *marker.Args) {
 	h.rules.bind(a)
+	h.rules.bindCode(a)
 	h.rust.rules = &h.rules
 	if h.rust.bind(a) {
 		return
@@ -90,7 +90,7 @@ func (h *outputHandler) plan(p *plan) {
 
 func (h *outputHandler) fill(_ context.Context, j job) (string, []outFile, error) {
 	if h.rust.crate != "" {
-		return h.rust.fill()
+		return h.rust.fill(j.m)
 	}
 	key, ok := h.program()
 	if !ok {
@@ -111,7 +111,8 @@ func (h *outputHandler) fill(_ context.Context, j job) (string, []outFile, error
 	if err := h.rules.checkEmpty(run.out, run.errOut, h.rules.hasExit); err != nil {
 		return "", nil, err
 	}
-	return markdown.Fence("text", run.out), nil, nil
+	out, err := h.rules.show(j.m, run.out)
+	return out, nil, err
 }
 
 func (h *outputHandler) fillTest(j job) (string, []outFile, error) {
@@ -137,7 +138,8 @@ func (h *outputHandler) fillTest(j job) (string, []outFile, error) {
 	if err := j.testErrs[pi.Path]; err != nil {
 		return "", nil, err
 	}
-	return markdown.Fence("text", e.Output), nil, nil
+	out, err := h.rules.show(j.m, e.Output)
+	return out, nil, err
 }
 
 func dedupeExamples(in []*doc.Example) map[string]*doc.Example {

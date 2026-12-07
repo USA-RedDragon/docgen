@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/USA-RedDragon/docgen/internal/markdown"
 	"github.com/USA-RedDragon/docgen/internal/marker"
 )
 
@@ -73,6 +72,7 @@ func (r *rustOutput) bind(a *marker.Args) bool {
 	}
 	if hasDoctest {
 		r.rules.rejectExit(a, "doctest=")
+		r.rules.rejectCode(a, "doctest=")
 	}
 	r.crate = crate
 	switch {
@@ -110,7 +110,7 @@ func (r *rustOutput) plan(p *plan) {
 	})
 }
 
-func (r *rustOutput) fill() (string, []outFile, error) {
+func (r *rustOutput) fill(m marker.Marker) (string, []outFile, error) {
 	if r.kind == kindDoctest {
 		res, ok := r.batch.results[r.name]
 		if !ok {
@@ -130,5 +130,6 @@ func (r *rustOutput) fill() (string, []outFile, error) {
 	if err := r.rules.checkEmpty(r.run.out, r.run.errOut, r.rules.hasExit); err != nil {
 		return "", nil, err
 	}
-	return markdown.Fence("text", r.run.out), nil, nil
+	out, err := r.rules.show(m, r.run.out)
+	return out, nil, err
 }
