@@ -160,7 +160,7 @@ func TestRustDoctest(t *testing.T) {
 func TestRustErrors(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ tag, want string }{
-		{"crate=run-c example=nope", "crate run-c has no example nope; its examples are: fails, greet, silent"},
+		{"crate=run-c example=nope", "crate run-c has no example nope; its examples are: fails, greet, silent, table"},
 		{"crate=run-c bin=nope", "crate run-c has no binary nope; its binaries are: quiet, run-c"},
 		{"crate=limits bin=x", "crate limits has no binary"},
 		{"crate=nope example=a", "nope"},

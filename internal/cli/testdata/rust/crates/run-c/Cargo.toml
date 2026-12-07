@@ -22,3 +22,7 @@ path = "examples/fails.rs"
 [[example]]
 name = "silent"
 path = "examples/silent.rs"
+
+[[example]]
+name = "table"
+path = "examples/table.rs"

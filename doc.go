@@ -92,11 +92,11 @@
 // The output of a program, a command or an Example, or the checked code of a
 // Rust doctest.
 //
-//	docgen:output cmd=<dir> [exit=<n>] [empty=<bool>] [repo=<name>]
-//	docgen:output exec="<command>" [exit=<n>] [empty=<bool>] [repo=<name>]
-//	docgen:output test=<pkg>.<ExampleName> [empty=<bool>] [repo=<name>]
-//	docgen:output crate=<package> example=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
-//	docgen:output crate=<package> bin=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output cmd=<dir> [exit=<n>] [empty=<bool>] [code=<language|false>] [repo=<name>]
+//	docgen:output exec="<command>" [exit=<n>] [empty=<bool>] [code=<language|false>] [repo=<name>]
+//	docgen:output test=<pkg>.<ExampleName> [empty=<bool>] [code=<language|false>] [repo=<name>]
+//	docgen:output crate=<package> example=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [code=<language|false>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
+//	docgen:output crate=<package> bin=<name> [args="<args>"] [exit=<n>] [empty=<bool>] [code=<language|false>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //	docgen:output crate=<package> doctest=<path::item> [empty=<bool>] [features=<list>] [allfeatures=<bool>] [nodefaultfeatures=<bool>] [repo=<name>]
 //
 // The arguments:
@@ -117,6 +117,35 @@
 //     package itself.
 //
 // The output must be the same on each run, or check fails.
+//
+// The output is a code block by default, with the info string `text`. `code=`
+// sets how the page shows it, with the same meaning as in `docgen:text`:
+//
+//   - With no `code=`, the output is a block of `text`.
+//   - `code=<language>` is a block with that info string, such as `code=json` or
+//     `code=console`. The value is the info string as written, and an empty value
+//     is an error.
+//   - `code=false` inserts the output as Markdown, between the open and the close
+//     tag, with no code block. The body ends with one line ending, however many
+//     the output ends with, like the body of a code block. Then the output is
+//     text of the page: a heading in it has an anchor of the page, and `check`
+//     reports a broken link or anchor in it as in text that a person wrote. The
+//     output of a program that prints a table gives a table.
+//
+// `code=` works for `cmd=`, `exec=`, `test=`, `example=` and `bin=`, and with
+// `exit=` the combined output follows the same rule. `doctest=` shows Rust code,
+// always in a `rust` block, so `code=` with it is an error. `docgen:usage` has no
+// `code=`.
+//
+// Unfenced output, with `code=false`, must not be able to change the page
+// around it. Output outside code that holds a comment in the form of a docgen
+// marker, such as `<!-- docgen:const ... -->`, a close tag such as
+// `<!-- /docgen:output -->`, or a region mark (`<!-- docgen:region name -->`,
+// `<!-- docgen:end -->`) is an error that names the comment. So is an HTML comment that has no `-->`, since it would
+// hide the rest of the page, including the close tag. An ordinary closed comment
+// is allowed. A marker in a code block or a code span of the output is text, and
+// is allowed. With `empty=true`, empty or blank output leaves nothing between the
+// tags. `check` compares the body like that of any marker.
 //
 // Output with nothing in it, or only white space, is an error, so that a block
 // never ships empty by mistake. The error names the marker, states that the

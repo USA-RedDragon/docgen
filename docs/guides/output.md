@@ -92,6 +92,154 @@ module github.com/USA-RedDragon/docgen/v2
 
 Both run on each `update` and `check`, also in CI. The output must be the same on each run. A nonzero exit status is an error, and so is output with nothing in it (see Troubleshooting).
 
+## Choose the language of the block
+
+The block of a program or a command has the info string `text`. `code=<language>` sets another one, so that a page highlights the output as JSON, YAML or a shell session. It works with `cmd=`, `exec=`, `test=`, `example=` and `bin=`, and with `exit=` the combined output gets the language.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/settings/main.go symbol=main -->
+```go
+func main() {
+	fmt.Println(`{"name": "lamp", "timeout": "30s"}`)
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-output-code.md -->
+#### Before
+
+```
+<!-- docgen:output cmd=v2/examples/settings code=json -->
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="head -n 1 v2/go.mod" code=gomod -->
+<!-- /docgen:output -->
+
+<!-- docgen:output test=machine.ExampleLamp code=json -->
+<!-- /docgen:output -->
+
+<!-- docgen:output cmd=v2/examples/fail exit=2 code=console -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+<!-- docgen:output cmd=v2/examples/settings code=json -->
+```json
+{"name": "lamp", "timeout": "30s"}
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="head -n 1 v2/go.mod" code=gomod -->
+```gomod
+module github.com/USA-RedDragon/docgen/v2
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output test=machine.ExampleLamp code=json -->
+```json
+true
+```
+<!-- /docgen:output -->
+
+<!-- docgen:output cmd=v2/examples/fail exit=2 code=console -->
+```console
+loading lamp.yaml
+error: lamp.yaml: no such file
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+## Generate a Markdown table
+
+A program can print Markdown, such as a table of what it found, and the page then shows a real table. `code=false` inserts the output as it is, with no code block. Because the output is text of the page, docgen checks it like text that a person wrote: a broken link or anchor in it is reported by `check`, and a heading in it has an anchor of the page.
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/repo/v2/examples/table/main.go symbol=main -->
+```go
+func main() {
+	fmt.Println("| State | Meaning |")
+	fmt.Println("|-------|---------|")
+	fmt.Println("| off | The lamp is dark. |")
+	fmt.Println("| on | The lamp is lit. |")
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/repo module=v2 page=docs/machines/guide-output-plain.md -->
+#### Before
+
+```
+<!-- docgen:output cmd=v2/examples/table code=false -->
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="true" empty=true code=false -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+```
+<!-- docgen:output cmd=v2/examples/table code=false -->
+| State | Meaning |
+|-------|---------|
+| off | The lamp is dark. |
+| on | The lamp is lit. |
+<!-- /docgen:output -->
+
+<!-- docgen:output exec="true" empty=true code=false -->
+<!-- /docgen:output -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+The first marker of that page, as it renders:
+
+<!-- docgen:output cmd=internal/cli/testdata/repo/v2/examples/table code=false -->
+| State | Meaning |
+|-------|---------|
+| off | The lamp is dark. |
+| on | The lamp is lit. |
+<!-- /docgen:output -->
+
+The same works for a Rust example or binary:
+
+<!-- site:editor -->
+<!-- docgen:code file=internal/cli/testdata/rust/crates/run-c/examples/table.rs -->
+```rust
+fn main() {
+    println!("| Name | Greeting |");
+    println!("|------|----------|");
+    for name in ["Ada", "Grace"] {
+        println!("| {} | {} |", name, run_c::greeting(name));
+    }
+}
+```
+<!-- /docgen:code -->
+<!-- docgen:docgen root=internal/cli/testdata/rust module=. page=docs/guide-run-plain.md -->
+#### Before
+
+```
+<!-- docgen:output crate=run-c example=table code=false -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+```
+<!-- docgen:output crate=run-c example=table code=false -->
+| Name | Greeting |
+|------|----------|
+| Ada | Hello, Ada! |
+| Grace | Hello, Grace! |
+<!-- /docgen:output -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+Output with `code=false` cannot change the page around it. Output that holds a docgen marker, a region mark or a close tag outside code is an error that names the comment, and so is an HTML comment with no end. `empty=true` allows output with nothing in it, and then nothing stands between the tags. A `doctest=` always shows a Rust block, so `code=` with it is an error.
+
 ## A Rust example or binary
 
 `crate=` names a Cargo package of the Cargo workspace in the module directory. `example=` builds an example of the package with `cargo build --locked --example` and runs it, and `bin=` does the same for a binary. `args=` gives the arguments of the program. Builds go to the temporary directory of the run, and the markers of one run, `docgen:usage` included, build each example and binary once.
