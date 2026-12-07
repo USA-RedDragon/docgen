@@ -1,6 +1,7 @@
 package marker
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -66,5 +67,39 @@ func TestWrapReparses(t *testing.T) {
 				t.Errorf("%s: %q: got %d markers, body %q, want %q", name, prefix, len(ms), ms[0].Body, body)
 			}
 		}
+	}
+}
+
+func TestCheckGenerated(t *testing.T) {
+	t.Parallel()
+	m := Marker{Kind: "output"}
+	for name, tc := range map[string]struct{ in, want string }{
+		"plain":    {"| a |\n|---|\n| 1 |\n", ""},
+		"comment":  {"A <!-- note --> b.\n", ""},
+		"open":     {"A " + testOpen + " b.\n", "the text holds the comment " + testOpen},
+		"close":    {"a\n<!-- /docgen:output -->\nb\n", "the text holds the comment <!-- /docgen:output -->"},
+		"region":   {"<!-- docgen:region x -->\n", "the text holds the comment <!-- docgen:region x -->"},
+		"escaped":  {`\<!-- docgen:end -->` + "\n", "the text holds the comment \\<!-- docgen:end -->"},
+		"fence":    {"~~~\n<!-- docgen:end -->\n~~~\n", ""},
+		"backtick": {"```\n" + testOpen + "\n```\n", ""},
+		"span":     {"`" + testOpen + "`\n", ""},
+		"endless":  {"a <!-- never\nb\n", "the HTML comment <!-- never, which has no end"},
+		"spanned":  {"`<!--` and <!-- ok -->\n", ""},
+		"late":     {"<!-- a -->\n<!-- b\n", "the HTML comment <!-- b, which has no end"},
+	} {
+		err := m.CheckGenerated(tc.in)
+		switch {
+		case tc.want == "" && err != nil:
+			t.Errorf("%s: error %v", name, err)
+		case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+			t.Errorf("%s: error %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
+func TestWrapEmptyBlock(t *testing.T) {
+	t.Parallel()
+	if got := (Marker{Kind: "output"}).Wrap(""); got != "\n" {
+		t.Errorf("got %q, want a line ending", got)
 	}
 }

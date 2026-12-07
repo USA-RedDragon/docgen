@@ -11,9 +11,10 @@ import (
 // comment with no end, outside code. Wrap would change the first and the
 // second would swallow the close tag of m.
 func (m Marker) CheckGenerated(content string) error {
-	masked := maskCode(content, scope{inBody: true, indent: m.indent, closeTag: m.closeTag(), generated: true})
+	body := "\n" + content + "\n"
+	masked := maskCode(body, scope{inBody: true, indent: m.indent, closeTag: m.closeTag(), generated: true})
 	if loc := tagLike.FindIndex(masked); loc != nil {
-		return fmt.Errorf("the text holds the comment %s, which would be a docgen marker or region mark in the page", commentAt(content, loc[0]))
+		return fmt.Errorf("the text holds the comment %s, which would be a docgen marker or region mark in the page", commentAt(body, loc[0]))
 	}
 	for from := 0; ; {
 		i := bytes.Index(masked[from:], []byte("<!--"))
@@ -22,7 +23,7 @@ func (m Marker) CheckGenerated(content string) error {
 		}
 		at := from + i
 		if !bytes.Contains(masked[at+4:], []byte("-->")) {
-			return fmt.Errorf("the text holds the HTML comment %s, which has no end and would hide the rest of the page", commentAt(content, at))
+			return fmt.Errorf("the text holds the HTML comment %s, which has no end and would hide the rest of the page", commentAt(body, at))
 		}
 		from = at + 4
 	}
