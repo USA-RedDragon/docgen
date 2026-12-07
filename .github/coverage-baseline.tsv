@@ -47,8 +47,8 @@ internal/gen/include.go	178	165
 internal/gen/marks.go	68	60
 internal/gen/modfile.go	21	20
 internal/gen/nested.go	98	91
-internal/gen/output.go	77	74
-internal/gen/outrules.go	22	22
+internal/gen/output.go	80	77
+internal/gen/outrules.go	39	39
 internal/gen/plan.go	91	90
 internal/gen/pool.go	37	35
 internal/gen/print.go	21	20
@@ -62,7 +62,7 @@ internal/gen/rustconfig.go	142	133
 internal/gen/rustdoctest.go	157	140
 internal/gen/rustfeatures.go	32	30
 internal/gen/rustmarkers.go	128	116
-internal/gen/rustoutput.go	67	65
+internal/gen/rustoutput.go	69	67
 internal/gen/rustplan.go	216	193
 internal/gen/ruststates.go	124	121
 internal/gen/scan.go	145	135
@@ -81,7 +81,7 @@ internal/gomod/contain.go	59	54
 internal/gomod/gomod.go	114	102
 internal/goprint/goprint.go	104	98
 internal/links/anchors.go	83	80
-internal/links/blocks.go	160	153
+internal/links/blocks.go	160	154
 internal/links/definition.go	48	44
 internal/links/fold.go	5	5
 internal/links/html.go	23	20
@@ -94,7 +94,7 @@ internal/marker/marker.go	2	2
 internal/marker/mask.go	130	130
 internal/marker/parse.go	59	57
 internal/marker/unwrap.go	17	16
-internal/marker/wrap.go	20	20
+internal/marker/wrap.go	42	42
 internal/proc/group_unix.go	9	9
 internal/proc/proc.go	26	26
 internal/remote/mount.go	38	38
