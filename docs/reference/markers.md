@@ -4211,15 +4211,15 @@ See [the guides](docs/machines/).
 <!-- docgen:include repo=upstream file=README.md section=Install -->
 ### Install
 
-Run [the install script](https://github.com/example/upstream/blob/7e125a407ab56c8f1a5377dee0ae13217f05a4b7/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/7e125a407ab56c8f1a5377dee0ae13217f05a4b7/README.md#usage).
+Run [the install script](https://github.com/example/upstream/blob/7417d8efdab76683bac8bef584167f7b91ed786f/scripts/install.sh), then read [Configure](#configure) and [Usage](https://github.com/example/upstream/blob/7417d8efdab76683bac8bef584167f7b91ed786f/README.md#usage).
 
-![The logo](https://github.com/example/upstream/raw/7e125a407ab56c8f1a5377dee0ae13217f05a4b7/docs/logo.svg)
+![The logo](https://github.com/example/upstream/raw/7417d8efdab76683bac8bef584167f7b91ed786f/docs/logo.svg)
 
 A lamp waits `250ms` before it starts.
 
 #### Configure
 
-The fields are in [the config of the lamp](https://github.com/example/upstream/blob/7e125a407ab56c8f1a5377dee0ae13217f05a4b7/v2/machine/machine.go).
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/7417d8efdab76683bac8bef584167f7b91ed786f/v2/machine/machine.go).
 <!-- /docgen:include -->
 ```
 <!-- /docgen:docgen -->
@@ -4270,7 +4270,7 @@ Each release passes [the checks](#checks) and the [lamp test](../../upstream/REA
 <!-- docgen:include repo=upstream file=README.md section=Configure level=2 -->
 ## Configure
 
-The fields are in [the config of the lamp](https://github.com/example/upstream/blob/7e125a407ab56c8f1a5377dee0ae13217f05a4b7/v2/machine/machine.go).
+The fields are in [the config of the lamp](https://github.com/example/upstream/blob/7417d8efdab76683bac8bef584167f7b91ed786f/v2/machine/machine.go).
 <!-- /docgen:include -->
 
 <!-- docgen:include file=docs/shared/notes.md section=Checks level=4 -->
@@ -4327,7 +4327,7 @@ Each field takes [the attributes](../reference/attributes.md#rename). The lamp r
 <!-- docgen:include repo=upstream-mount file=docs/guides/rust.md section=Attributes -->
 ## Attributes
 
-Each field takes [the attributes](reference/upstream/attributes.md#rename). The lamp reads them in [its config](https://github.com/example/upstream/blob/7e125a407ab56c8f1a5377dee0ae13217f05a4b7/v2/machine/machine.go).
+Each field takes [the attributes](reference/upstream/attributes.md#rename). The lamp reads them in [its config](https://github.com/example/upstream/blob/7417d8efdab76683bac8bef584167f7b91ed786f/v2/machine/machine.go).
 
 ![The logo](shared/img/logo.svg)
 <!-- /docgen:include -->
@@ -4408,7 +4408,7 @@ upstream:
 ```yaml
 upstream-sha:
   url: upstream.bundle
-  ref: 7e125a407ab56c8f1a5377dee0ae13217f05a4b7
+  ref: 7417d8efdab76683bac8bef584167f7b91ed786f
   web: https://github.com/example/upstream
 ```
 <!-- /docgen:code -->
