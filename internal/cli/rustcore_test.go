@@ -11,9 +11,28 @@ import (
 	"github.com/USA-RedDragon/docgen/internal/rustfixture"
 )
 
-// TestMain removes the helper cache of the tests after they run.
+// holdCCBin returns the path of the holdCC compiler, which TestMain writes
+// before any test runs. A program written while a parallel test forks can fail
+// to start with "text file busy": the forked child holds the file open for
+// writing until it runs its own program (golang/go#22315).
+func holdCCBin() string {
+	return filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cli-test-bin-%d", os.Getpid()), "cc")
+}
+
+// TestMain writes holdCCBin before the tests, and removes it and the caches of
+// the tests after they run. A child of an interrupt test runs none of the tests
+// that use holdCCBin, so it writes nothing.
 func TestMain(m *testing.M) {
+	if os.Getenv(childArgs) == "" {
+		if err := os.MkdirAll(filepath.Dir(holdCCBin()), 0o700); err != nil {
+			panic(err)
+		}
+		if err := os.WriteFile(holdCCBin(), []byte(holdCC), 0o700); err != nil {
+			panic(err)
+		}
+	}
 	code := m.Run()
+	_ = os.RemoveAll(filepath.Dir(holdCCBin()))
 	_ = os.RemoveAll(testOptions().rustHelperDir)
 	_ = os.RemoveAll(testOptions().repoCacheDir)
 	os.Exit(code)

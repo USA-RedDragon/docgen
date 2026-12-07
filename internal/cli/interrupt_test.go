@@ -160,17 +160,15 @@ func runDir(t *testing.T, work string) string {
 
 // holdCC is a C compiler that blocks. The go command gets its version, then
 // runs it during the build of a cgo package.
-func holdCC(file string) string {
-	return fmt.Sprintf(`#!/bin/sh
+const holdCC = `#!/bin/sh
 case "$*" in
 *-###*) echo 'gcc version 1'; exit 0 ;;
 *--version*) echo 'gcc 1'; exit 0 ;;
 esac
-printf %%s $$ > %[1]q.tmp
-mv %[1]q.tmp %[1]q
+printf %s $$ > "$DOCGEN_HOLD_FILE.tmp"
+mv "$DOCGEN_HOLD_FILE.tmp" "$DOCGEN_HOLD_FILE"
 exec sleep 300
-`, file)
-}
+`
 
 // TestInterruptCompile interrupts docgen while a go build compiles, a moment
 // when the go command has no handler for the signal and does not remove its
@@ -180,10 +178,6 @@ func TestInterruptCompile(t *testing.T) {
 	gocache := goCache(t)
 	root, cache, tmp := t.TempDir(), t.TempDir(), t.TempDir()
 	hold := filepath.Join(t.TempDir(), "pid")
-	cc := filepath.Join(t.TempDir(), "cc")
-	if err := os.WriteFile(cc, []byte(holdCC(hold)), 0o700); err != nil { //nolint:gosec // the stub must be executable
-		t.Fatal(err)
-	}
 	text := "<!-- docgen:usage cmd=cmd/hold --><!-- /docgen:usage -->\n"
 	writeTree(t, root, map[string]string{
 		"go.mod":           "module example.com/w\n\ngo 1.24.0\n",
@@ -192,7 +186,7 @@ func TestInterruptCompile(t *testing.T) {
 	})
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestInterruptChild$") //nolint:gosec // the test binary
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), childArgs+"=update", "XDG_CACHE_HOME="+cache, "GOCACHE="+gocache, "TMPDIR="+tmp, "CC="+cc, "CGO_ENABLED=1")
+	cmd.Env = append(os.Environ(), childArgs+"=update", "XDG_CACHE_HOME="+cache, "GOCACHE="+gocache, "TMPDIR="+tmp, "CC="+holdCCBin(), "DOCGEN_HOLD_FILE="+hold, "CGO_ENABLED=1")
 	var log strings.Builder
 	cmd.Stdout, cmd.Stderr = &log, &log
 	if err := cmd.Start(); err != nil {

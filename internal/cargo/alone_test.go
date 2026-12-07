@@ -1,6 +1,7 @@
 package cargo
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,21 +10,40 @@ import (
 	"testing"
 )
 
-// fakeCargo writes a cargo that logs the start and the end of each command,
-// with its first argument, to the file log, and sleeps in between.
+// fakeCargoBin returns the path of the cargo of fakeCargo, which TestMain
+// writes before any test runs. A program written while a parallel test forks
+// can fail to start with "text file busy": the forked child holds the file open
+// for writing until it runs its own program (golang/go#22315).
+func fakeCargoBin() string {
+	return filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cargo-test-%d", os.Getpid()), "cargo")
+}
+
+func TestMain(m *testing.M) {
+	if sh, err := exec.LookPath("sh"); err == nil {
+		bin := fakeCargoBin()
+		script := "#!" + sh + "\necho \"start $1\" >>\"$DOCGEN_FAKE_LOG\"\nsleep 0.2\necho \"end $1\" >>\"$DOCGEN_FAKE_LOG\"\n"
+		if err := os.MkdirAll(filepath.Dir(bin), 0o700); err != nil {
+			panic(err)
+		}
+		if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
+			panic(err)
+		}
+	}
+	code := m.Run()
+	_ = os.RemoveAll(filepath.Dir(fakeCargoBin()))
+	os.Exit(code)
+}
+
+// fakeCargo returns a Runner whose cargo, from TestMain, logs the start and the
+// end of each command, with its first argument, to the file log, and sleeps in
+// between.
 func fakeCargo(t *testing.T, log string) *Runner {
 	t.Helper()
-	sh, err := exec.LookPath("sh")
-	if err != nil {
+	if _, err := os.Stat(fakeCargoBin()); err != nil {
 		t.Skip("no sh")
 	}
-	bin := filepath.Join(t.TempDir(), "cargo")
-	script := "#!" + sh + "\necho \"start $1\" >>\"$DOCGEN_FAKE_LOG\"\nsleep 0.2\necho \"end $1\" >>\"$DOCGEN_FAKE_LOG\"\n"
-	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	r := newRunner(t)
-	r.Cargo = bin
+	r.Cargo = fakeCargoBin()
 	r.Environ = []string{"PATH=" + os.Getenv("PATH"), "DOCGEN_FAKE_LOG=" + log}
 	return r
 }
