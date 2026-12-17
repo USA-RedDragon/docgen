@@ -23,6 +23,11 @@ func (g *Generator) warmCaches(ctx context.Context) {
 	if g.mod.Path != "" {
 		fmt.Fprintf(g.log, "docgen: downloading the Go modules of %s\n", label)
 		g.warm(ctx, "go mod download", func(ctx context.Context) (string, error) {
+			release, err := g.slots.acquire(ctx)
+			if err != nil {
+				return "", err
+			}
+			defer release()
 			ctx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
 			defer cancel()
 			_, errOut, err := g.session.Run(ctx, g.mod.Dir, "mod", "download")
@@ -43,11 +48,6 @@ func (g *Generator) warmCaches(ctx context.Context) {
 // warm runs fn in a slot and writes a warning with the command name and the
 // standard error when it fails. A run that ends with ctx is not a warning.
 func (g *Generator) warm(ctx context.Context, name string, fn func(ctx context.Context) (string, error)) {
-	release, err := g.slots.acquire(ctx)
-	if err != nil {
-		return
-	}
-	defer release()
 	errOut, err := fn(ctx)
 	if err != nil && ctx.Err() == nil && !errors.Is(err, cargo.ErrNotFound) {
 		fmt.Fprintf(g.log, "docgen: warning: %s in %s failed, so exec= commands may download what they need: %v\n%s\n", name, g.warmLabel(), err, strings.TrimSpace(errOut))

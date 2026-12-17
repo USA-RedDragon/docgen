@@ -3,11 +3,13 @@ package gen
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const depModule = "example.com/dep"
@@ -189,6 +191,38 @@ func TestExecWarmsCargo(t *testing.T) {
 	}
 	if got := read(t, root, "docs/p.md"); !strings.Contains(got, "```text\nfetch --locked\n```") {
 		t.Errorf("fetch did not run once before the exec:\n%s", got)
+	}
+}
+
+// TestExecWarmsCargoWithOneJob runs the cargo warm-up with one slot. The cargo
+// runner takes the slot of each command, so the warm-up must not hold one
+// around it.
+func TestExecWarmsCargoWithOneJob(t *testing.T) {
+	t.Parallel()
+	record := filepath.Join(t.TempDir(), "calls")
+	fake := filepath.Join(t.TempDir(), "cargo")
+	script := "#!/bin/sh\necho \"$@\" >> '" + record + "'\n"
+	if err := os.WriteFile(fake, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := "<!-- docgen:output exec=\"cat " + record + "\" -->\n<!-- /docgen:output -->\n"
+	writeTree(t, root, map[string]string{"go.mod": goModText, "Cargo.toml": "[workspace]\nmembers = []\n", "docs/p.md": page})
+	g, err := New(root, root, io.Discard, Options{Jobs: 1, RustHelperDir: filepath.Join(t.TempDir(), "rust-helper")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.rust.runner.Cargo = fake
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	if _, err := g.Run(ctx, filepath.Join(root, "docs"), true); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, root, "docs/p.md"); !strings.Contains(got, "fetch --locked") {
+		t.Errorf("fetch did not run:\n%s", got)
 	}
 }
 
