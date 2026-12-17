@@ -46,7 +46,7 @@ docgen runs the go command to load the packages of your module, so set up Go bef
 | `diff` | `true` | The `-diff` flag of `check`. `update` ignores it. |
 | `version` | | A docgen version, such as `v0.1.0` or `latest`. Empty uses the ref in `uses:`. |
 | `rust-toolchain` | | A Rust toolchain for [dtolnay/rust-toolchain](https://github.com/dtolnay/rust-toolchain) to install, such as `stable`. Empty installs none. |
-| `rust-cache` | `auto` | Cache the Rust helper build and the cargo registry. `auto` caches when `rustc` is on `PATH` and a `Cargo.toml` is within three levels of the working directory. |
+| `rust-cache` | `auto` | Cache the Rust helper build, the cargo registry and the cargo target directories of docgen. `auto` caches when `rustc` is on `PATH` and a `Cargo.toml` is within three levels of the working directory. |
 | `comment` | `false` | With `true`, comment on the pull request. See [Comment on the pull request](#comment-on-the-pull-request). |
 | `token` | `github.token` | The token for the release download and the comment. |
 | `marker` | `docgen-check` | The name in the hidden HTML comment that marks the comment. |
@@ -83,7 +83,7 @@ jobs:
 ```
 <!-- /docgen:text -->
 
-The first run builds the helper that reads Rust code with your `cargo`, which compiles `syn`. The action caches that build, keyed by the helper source and the `rustc` version, and the cargo registry, keyed by `Cargo.lock`. docgen names the needed Rust version when `rustc` is too old. To let the action install the toolchain, use `rust-toolchain: stable` in `with:` and drop the setup step. Pin an action by commit SHA, as the Rust step does, if your policy asks for it.
+The first run builds the helper that reads Rust code with your `cargo`, which compiles `syn`. The action caches that build, keyed by the helper source and the `rustc` version, and the cargo registry, keyed by `Cargo.lock`. It also caches the cargo target directories of docgen, `docgen/cargo-target` in the user cache directory, keyed by the runner OS and architecture, the `rustc` version and `Cargo.lock`. A run with a new `Cargo.lock` restores the cache of an older one, so cargo builds only the dependencies that changed and the crates of your workspace, whose files are new in each checkout. The directory can be some GB, which counts toward the cache storage limit of the repository; set `rust-cache: false` to skip all three caches. docgen names the needed Rust version when `rustc` is too old. To let the action install the toolchain, use `rust-toolchain: stable` in `with:` and drop the setup step. Pin an action by commit SHA, as the Rust step does, when your policy requires it.
 
 A cold CI runner has empty Go and Cargo caches. When a page has a `docgen:output exec=` marker, docgen runs `go mod download` and `cargo fetch --locked` once before the command, so a command that builds code, with `exit=` showing its standard error, never prints `go: downloading` lines that a warm local cache hides. No warm-up step is needed in the workflow. Offline runs skip it.
 
@@ -124,7 +124,7 @@ A marker with `repo=` fetches another repository with `git`, which is on GitHub 
 
 ```yaml
 - name: Let git read the other repository
-  run: git config --global url."https://x-access-token:${{ secrets.DOCS_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
+  run: git config --global url."https://x-access-token:*** secrets.DOCS_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
 ```
 
 Use a fine-grained token with `contents: read` on that repository. An SSH deploy key loaded with `webfactory/ssh-agent` works too. Never put a token in `.docgen.yaml`. Pin a tag or a SHA in `ref`, so that a push to the other repository does not fail your check. See [Quote another repository](../guides/remote-repos.md#read-a-private-repository).

@@ -836,8 +836,8 @@
 // recorded and not listed. A machine that no constructor makes, such as an enum
 // literal or the value of a derived `Default`, has no first state.
 //
-// The hook goes into a copy of the workspace in the temporary directory of the
-// run, as the value test does (see Rust crates), so the crate needs no
+// The hook goes into a copy of the workspace, as the value test does (see Rust
+// crates), so the crate needs no
 // dependency on docgen and your files do not change. The body of each recorded
 // method runs in a closure with the return type of the method, so `return` and `?`
 // work as before, and the hook reads the state before and after the closure. The
@@ -1305,10 +1305,12 @@
 // fetches once in a run, nested `docgen:docgen` runs included, and entries with
 // one `url` and `ref` share the fetch. A fetch goes to a new directory that it
 // renames at the end, so two runs at the same time do not see a part of a
-// checkout. Nothing writes to a checkout: builds go to the temporary directory of
-// the run, and the value test and the states hook use a copy, as they do here. A
-// `url` that is a path needs no network, so docgen fetches it into the temporary
-// directory of the run on each run, and the cache does not hold it.
+// checkout. Nothing writes to a checkout: cargo builds go to a target directory
+// of the checkout in the user cache, as they do here (see Rust crates), and the
+// value test and the states hook use a copy. A `url` that is a path needs no
+// network, so docgen fetches it into the temporary directory of the run on each
+// run, the cache does not hold it, and its cargo builds go to the temporary
+// directory of the run.
 //
 // A tag or a SHA in the cache reads no network. A tag is a fixed pin, so a tag
 // that moves on the server keeps the commit of its first fetch. A branch reads its
@@ -1378,20 +1380,48 @@
 // `print=`, `docgen:config`, `docgen:configulator`, `docgen:output` and
 // `docgen:usage` with `crate=`. Each cargo command passes `--locked`, so the
 // run never changes `Cargo.lock`, and a `Cargo.lock` that is out of date is an
-// error with the cargo command that updates it. Cargo downloads crates at the versions of
-// `Cargo.lock` and builds into the temporary directory of the run, never into
-// your `target` directory. The markers of one run read the workspace once and
+// error with the cargo command that updates it. Cargo downloads crates at the
+// versions of `Cargo.lock`. The markers of one run read the workspace once and
 // build each binary and example once. Each cargo command, and each program that
 // a cargo build made, counts toward the limit on commands at once, as a go
-// command does. The cargo commands of a run build at the same time into one
-// target directory, but a doctest run waits for the others to end and runs
-// alone: rustdoc reads the libraries of the dependencies after cargo unlocks
-// the target directory, and another command that rebuilt one of them then would
-// fail the doctests with `extern location ... does not exist`. Programs that a
-// cargo build made still run next to it. Each one stops after 10 minutes, the limit of a run of a Go
+// command does. Each one stops after 10 minutes, the limit of a run of a Go
 // example, since a cold build of a crate with many dependencies can take longer
 // than the 5 minutes of a Go build. A `jobs` value other than 0 is the
 // `CARGO_BUILD_JOBS` of each command.
+//
+// cargo builds each workspace into a target directory of its own in the user
+// cache directory, `docgen/cargo-target/<hash>`, where the hash is of the
+// absolute path of the workspace, never into your `target` directory, and
+// `CARGO_TARGET_DIR` of your environment does not change that. The next run
+// on the workspace reuses the directory, and cargo rebuilds only what changed
+// since, so a run with no change to the code builds nothing. The copies of the
+// value test and the states hook are at the same path in each run, in
+// `docgen/cargo-target/copies`, each with a target directory of its own, so a
+// later run rebuilds the crates of the workspace there but not their
+// dependencies. These directories are as large as the `target` directory of
+// each workspace and each copy, often some GB, and docgen never removes them.
+// Delete `docgen/cargo-target` of the user cache directory to free the space;
+// the next run builds all again. When docgen cannot write there, cargo builds
+// into the temporary directory of the run, with one notice on standard error,
+// and the next run builds all again. A `docgen:docgen` sample is
+// a new copy in each run, so it builds into the temporary directory of the
+// run. On Linux, `~/.cache/docgen/cargo-target`, or the one of
+// `XDG_CACHE_HOME`; on macOS, `~/Library/Caches/docgen/cargo-target`; on
+// Windows, `docgen` and then `cargo-target` in `%LocalAppData%`.
+//
+// Two runs on one workspace at the same time, such as a pre-commit hook and an
+// editor, are safe. Cargo locks the target directory for each build. The cargo
+// commands of a run build at the same time, but a doctest run waits for the
+// others to end and runs alone: rustdoc reads the libraries of the
+// dependencies after cargo unlocks the target directory, and another command
+// that rebuilt one of them then would fail the doctests with `extern location
+// ... does not exist`. docgen holds a lock on the file `docgen.lock` in the
+// target directory for this, shared for each cargo command and exclusive for a
+// doctest run, so the rule holds across runs too. Programs that a cargo build
+// made still run next to a doctest run. When another run uses a copy of the
+// value test or the states hook, the copy goes to the temporary directory of
+// the run instead. On Windows the lock holds only in one run: two runs at once
+// can fail a doctest marker, and a second run fixes it.
 //
 // `docgen:const`, `docgen:doc`, `docgen:errors`, `docgen:config` and
 // `docgen:configulator` read the library of the package, or else its binary with the name of the package,
@@ -1424,7 +1454,7 @@
 // playground sets it to its `wasm32-wasip1` build of the helper.
 //
 // A value comes from the value test of the crate. docgen copies the workspace,
-// with no `target` directory, to the temporary directory of the run, adds a
+// with no `target` directory, adds a
 // `#[cfg(test)]` module with one test to each module with a value, and runs
 // `cargo test --locked` once for each crate of the run, so private items work.
 // The added module allows all lints, so a `#![deny(warnings)]` stays. The crate
@@ -1658,6 +1688,9 @@
 // versions that `go.mod` and `go.sum` pin. Set `GOPROXY=off` to forbid the network. `jobs`
 // adds `-p` to `GOFLAGS` and `tags` adds `-tags`, joined with the value of
 // `go env -w GOFLAGS`.
+//
+// cargo runs with your environment too, other than `CARGO_TARGET_DIR` and
+// `CARGO_BUILD_TARGET_DIR`: docgen sets the target directory; see Rust crates.
 //
 // `DOCGEN_OFFLINE=1` makes the repositories of the `repos` setting come from the
 // cache alone, and skips the download of the Go modules and Cargo crates of
