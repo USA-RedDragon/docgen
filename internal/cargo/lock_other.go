@@ -16,4 +16,6 @@ const FileLocks = false
 
 func lockFile(context.Context, *os.File, bool) error { return nil }
 
+func tryLockFile(*os.File) error { return nil }
+
 func unlockFile(*os.File) error { return nil }

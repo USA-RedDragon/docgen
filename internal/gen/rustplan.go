@@ -20,10 +20,6 @@ import (
 // has its own rustSet, with its own session and module directory.
 type rustSet struct {
 	runner *cargo.Runner
-	// copies is the runner of the cargo commands on a copy of the workspace,
-	// which build into the temporary directory of the session: a copy is at a
-	// new path in each run, so its build output is of no use to a later run.
-	copies *cargo.Runner
 	dir    string
 	helper *rustsrc.Helper
 	once   sync.Once
@@ -52,7 +48,6 @@ func (g *Generator) newRustSet(h *rustsrc.Helper, keep bool) *rustSet {
 	}
 	return &rustSet{
 		runner: runner,
-		copies: &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire},
 		dir:    g.mod.Dir,
 		helper: h,
 		builds: map[string]*rustBuild{},
@@ -308,8 +303,8 @@ func (g *Generator) rustPrepare(ctx context.Context, rp *rustPlan) {
 		}
 	}
 	var wg sync.WaitGroup
-	wg.Go(func() { g.rustValues(ctx, g.rust.copies, ws, rp) })
-	g.rustStates(ctx, g.rust.copies, ws, rp, &wg)
+	wg.Go(func() { g.rustValues(ctx, ws, rp) })
+	g.rustStates(ctx, ws, rp, &wg)
 	wg.Wait()
 }
 
@@ -355,7 +350,7 @@ func (g *Generator) repoText(s string) string {
 }
 
 // rustValues prints the values of rp with one cargo test for each crate.
-func (g *Generator) rustValues(ctx context.Context, r *cargo.Runner, ws *cargo.Workspace, rp *rustPlan) {
+func (g *Generator) rustValues(ctx context.Context, ws *cargo.Workspace, rp *rustPlan) {
 	targets := map[string]*rustsrc.Target{}
 	ran := map[*rustValue][]*rustsrc.Request{}
 	for _, v := range rp.values {
@@ -386,9 +381,10 @@ func (g *Generator) rustValues(ctx context.Context, r *cargo.Runner, ws *cargo.W
 	for _, name := range sortedKeys(targets) {
 		list = append(list, targets[name])
 	}
-	work, err := g.session.WorkDir("rust-values-")
+	work, r, release, err := g.workspaceCopy(ws, "values")
 	if err == nil {
 		err = rustsrc.RunValues(ctx, r, ws.Root, work, list)
+		release()
 	}
 	for v, reqs := range ran {
 		if err != nil {
@@ -404,6 +400,38 @@ func (g *Generator) rustValues(ctx context.Context, r *cargo.Runner, ws *cargo.W
 			v.text = reqs[0].Text
 		}
 	}
+}
+
+// workspaceCopy returns an empty directory for the copy name of the workspace
+// ws, the runner of the cargo commands on the copy, and the function that
+// releases the directory. With a target directory of the workspace in the
+// cache, the copy is at the same path in each run, so that its own target
+// directory in the cache keeps the build of its dependencies (see
+// cargo.LockCopy). Otherwise, or when another run holds that copy, the copy is
+// in the temporary directory of the session, with its own target directory
+// there, since two copies of one workspace cannot share one.
+func (g *Generator) workspaceCopy(ws *cargo.Workspace, name string) (string, *cargo.Runner, func(), error) {
+	ref := g.rust.runner
+	r := &cargo.Runner{Session: g.session, Jobs: ref.Jobs, Acquire: ref.Acquire, Cargo: ref.Cargo, Environ: ref.Environ}
+	if ref.Workspace != "" && ref.Check() == nil {
+		if dir, release, err := cargo.LockCopy(g.cargoCache, ws.Root, name); err == nil {
+			r.Workspace = dir
+			r.CacheDir = g.cargoCache
+			r.Log = g.log
+			return dir, r, release, nil
+		}
+	}
+	work, err := g.session.WorkDir("rust-" + name + "-")
+	if err != nil {
+		return "", nil, nil, err
+	}
+	tmp, err := g.session.TempDir()
+	if err != nil {
+		return "", nil, nil, err
+	}
+	r.Workspace = work
+	r.CacheDir = filepath.Join(tmp, "copy-targets")
+	return work, r, func() {}, nil
 }
 
 // requests returns the test requests of v: one for a const, static or

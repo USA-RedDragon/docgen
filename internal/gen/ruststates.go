@@ -2,6 +2,8 @@ package gen
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -184,7 +186,7 @@ type statesGroup struct {
 
 // rustStates records the machines of rp with one cargo test for each crate
 // and set of features. Each test runs in wg.
-func (g *Generator) rustStates(ctx context.Context, r *cargo.Runner, ws *cargo.Workspace, rp *rustPlan, wg *sync.WaitGroup) {
+func (g *Generator) rustStates(ctx context.Context, ws *cargo.Workspace, rp *rustPlan, wg *sync.WaitGroup) {
 	groups := map[string]*statesGroup{}
 	for _, s := range rp.states {
 		c, err := rp.crate(s.crate)
@@ -223,10 +225,13 @@ func (g *Generator) rustStates(ctx context.Context, r *cargo.Runner, ws *cargo.W
 			continue
 		}
 		grp.target.Filters = statesFilters(grp.members)
+		sum := sha256.Sum256([]byte(key))
+		name := "states-" + hex.EncodeToString(sum[:8])
 		wg.Go(func() {
-			work, err := g.session.WorkDir("rust-states-")
+			work, r, release, err := g.workspaceCopy(ws, name)
 			if err == nil {
 				err = rustsrc.RunStates(ctx, r, ws.Root, work, grp.target)
+				release()
 			}
 			if err != nil {
 				for _, s := range grp.members {

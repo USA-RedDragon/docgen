@@ -2,8 +2,10 @@ package gen
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,8 +45,8 @@ func rustFixtureRoot(t *testing.T, page string) string {
 
 // TestCargoTargetReuseWithOneJob runs every kind of Rust work with one slot,
 // twice, with one cache of target directories. The first run builds into the
-// target directory of the workspace in the cache, and the second run builds no
-// binary again and writes the same page.
+// target directory of the workspace in the cache, and the copies into theirs;
+// the second run builds no binary again and writes the same page.
 func TestCargoTargetReuseWithOneJob(t *testing.T) {
 	t.Parallel()
 	needCargo(t)
@@ -79,6 +81,17 @@ func TestCargoTargetReuseWithOneJob(t *testing.T) {
 	before, err := os.Stat(greet)
 	if err != nil {
 		t.Fatal(err)
+	}
+	copies, err := filepath.Glob(filepath.Join(opts.CargoTargetDir, cargo.CopiesDirName, "*", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(copies))
+	for _, c := range copies {
+		names = append(names, filepath.Base(c))
+	}
+	if len(names) != 2 || !slices.Contains(names, "values") {
+		t.Errorf("copies %v, want values and one states copy", names)
 	}
 	second, log := run()
 	if second != first {
@@ -191,5 +204,76 @@ func TestCargoTargetUnwritable(t *testing.T) {
 	}
 	if n := strings.Count(log, "temporary directory of the run"); n != 1 {
 		t.Errorf("%d notices, want 1:\n%s", n, log)
+	}
+}
+
+// TestWorkspaceCopyBusy holds the copy of a workspace as another run would:
+// a copy then goes to the temporary directory of the session, with a target
+// directory of its own there.
+func TestWorkspaceCopyBusy(t *testing.T) {
+	t.Parallel()
+	if !cargo.FileLocks {
+		t.Skip("no file locks on this system")
+	}
+	root, g := setup(t, map[string]string{"Cargo.toml": "[workspace]\nmembers = []\n"})
+	g.rust.runner.Cargo = os.Args[0]
+	g.rust.runner.Workspace = root
+	ws := &cargo.Workspace{Root: root}
+	dir, r, release, err := g.workspaceCopy(ws, "values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if !strings.HasPrefix(dir, g.cargoCache) || r.Workspace != dir {
+		t.Errorf("copy %s with the workspace %s, want one in %s", dir, r.Workspace, g.cargoCache)
+	}
+	busy, r2, release2, err := g.workspaceCopy(ws, "values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release2()
+	tmp, err := g.session.TempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(busy, tmp) || r2.Workspace != busy || !strings.HasPrefix(r2.CacheDir, tmp) {
+		t.Errorf("busy copy %s with the workspace %s and cache %s, want them in %s", busy, r2.Workspace, r2.CacheDir, tmp)
+	}
+	other, _, release3, err := g.workspaceCopy(ws, "states-x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release3()
+	if !strings.HasPrefix(other, g.cargoCache) {
+		t.Errorf("copy %s, want one in %s", other, g.cargoCache)
+	}
+	if err := g.session.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(busy); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the copy in the session outlived it: %v", err)
+	}
+}
+
+// TestWorkspaceCopyNoCargo checks that with no cargo a copy goes to the
+// session, and the cache of target directories stays as it was.
+func TestWorkspaceCopyNoCargo(t *testing.T) {
+	t.Parallel()
+	root, g := setup(t, map[string]string{"Cargo.toml": "[workspace]\nmembers = []\n"})
+	g.rust.runner.Cargo = filepath.Join(t.TempDir(), "cargo")
+	dir, r, release, err := g.workspaceCopy(&cargo.Workspace{Root: root}, "values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	tmp, err := g.session.TempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(dir, tmp) || r.Cargo != g.rust.runner.Cargo {
+		t.Errorf("copy %s with cargo %s, want one in %s with cargo %s", dir, r.Cargo, tmp, g.rust.runner.Cargo)
+	}
+	if _, err := os.Stat(g.cargoCache); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the cache of target directories exists: %v", err)
 	}
 }
