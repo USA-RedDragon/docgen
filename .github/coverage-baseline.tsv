@@ -52,7 +52,7 @@ internal/gen/nested.go	99	92
 internal/gen/output.go	80	77
 internal/gen/outrules.go	39	39
 internal/gen/plan.go	91	90
-internal/gen/pool.go	37	36
+internal/gen/pool.go	37	35
 internal/gen/print.go	21	20
 internal/gen/program.go	76	71
 internal/gen/reference.go	21	21
