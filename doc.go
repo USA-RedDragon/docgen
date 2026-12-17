@@ -1560,10 +1560,14 @@
 // # Checks of check
 //
 // check also reads the repository, and update does not. Each result is a line on
-// standard error, sorted, and check exits 1.
+// standard error, sorted, and check exits 1. A directory argument limits which
+// pages check renders and checks for broken links, but the unused results
+// count the markers of every page of the repository scan: check reads the
+// markers of the pages outside the directory and runs none of them. When one of
+// those pages does not parse, check reports no unused results.
 //
 //   - `unused: path:line: docgen:region name` is a region that no `region=` of a
-//     scanned page excerpts. The scan starts at the repository root, skips the
+//     page of the repository excerpts. The scan starts at the repository root, skips the
 //     directories of a page scan, the paths that git ignores other than scanned
 //     pages, and the pages under a `docgen:docgen` root, and skips binary files and
 //     files over 1 MiB. A path that cannot be read is an error, and the other
@@ -1571,9 +1575,9 @@
 //   - `unused: path: docgen:states diagram` is an SVG file in a `states` directory
 //     next to a scanned page that no `docgen:states` marker writes.
 //   - `unused: .docgen.yaml: var name` is a variable of the `vars` setting that no
-//     marker of a scanned page reads. The path is the config file of the run.
+//     marker of a page of the repository reads. The path is the config file of the run.
 //   - `unused: .docgen.yaml: repo name` is an entry of the `repos` setting that
-//     no marker of a scanned page reads.
+//     no marker of a page of the repository reads.
 //   - `broken: page:line: target` is a link, image or reference definition of a
 //     scanned page that reaches nothing: a missing file, a path that leaves the
 //     repository, a missing anchor, or a label with no definition. Anchors follow

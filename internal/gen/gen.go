@@ -259,7 +259,7 @@ func (g *Generator) Run(ctx context.Context, docsDir string, write bool) ([]stri
 		return nil, context.Cause(ctx)
 	}
 	if g.audit {
-		errs = append(errs, g.scanRepository(ctx, pages, complete, r.texts)...)
+		errs = append(errs, g.scanRepository(ctx, docsDir, pages, complete, r.texts)...)
 		if ctx.Err() != nil {
 			return nil, context.Cause(ctx)
 		}

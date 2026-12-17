@@ -44,6 +44,51 @@ func TestUsedRegionIsClean(t *testing.T) {
 	}
 }
 
+func TestUnusedAuditCountsCrossDirectoryReferences(t *testing.T) {
+	t.Parallel()
+	root := unusedRepo(t, map[string]string{
+		".docgen.yaml": "vars:\n  version: v1.2.3\n  idle: unused\n",
+		"a/p.md":       "Text.\n",
+		"a/used.sh":    regionText,
+		"a/idle.sh":    regionText,
+		"b/p.md":       regionMarker("a/used.sh") + "\n<!-- docgen:var name=version -->`v1.2.3`<!-- /docgen:var -->\n\n[missing](nope.md)\n",
+	})
+	for _, dir := range []string{"a/", "b/", "."} {
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			args := []string{"check", "-diff"}
+			if dir != "." {
+				args = append(args, dir)
+			}
+			rc, log := docgen(t, root, args...)
+			if rc != 1 {
+				t.Fatalf("rc %d, log:\n%s", rc, log)
+			}
+			wantIn(t, log, "unused: a/idle.sh:1: docgen:region r\n", "unused: .docgen.yaml: var idle\n", "docgen: 2 unused; ")
+			wantNotIn(t, log, "unused: a/used.sh:", "unused: .docgen.yaml: var version", "stale:")
+			if dir == "a/" {
+				wantNotIn(t, log, "broken:")
+			} else {
+				wantIn(t, log, "broken: b/p.md:9: nope.md\n")
+			}
+		})
+	}
+}
+
+func TestUnusedAuditSkipsWhenAnOutsidePageDoesNotParse(t *testing.T) {
+	t.Parallel()
+	root := unusedRepo(t, map[string]string{
+		"a/p.md":    "Text.\n",
+		"a/used.sh": regionText,
+		"b/p.md":    regionMarker("a/used.sh") + "\n<!-- docgen:const pkg=x name=Y -->\n",
+	})
+	rc, log := docgen(t, root, "check", "a/")
+	if rc != 0 {
+		t.Fatalf("rc %d, log:\n%s", rc, log)
+	}
+	wantNotIn(t, log, "unused:")
+}
+
 func TestUpdateHasNoAuditLines(t *testing.T) {
 	t.Parallel()
 	root := unusedRepo(t, map[string]string{
