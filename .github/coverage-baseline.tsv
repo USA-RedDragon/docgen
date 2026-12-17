@@ -1,6 +1,8 @@
 internal/cargo/build.go	24	23
-internal/cargo/cargo.go	57	55
+internal/cargo/cargo.go	107	94
 internal/cargo/features.go	85	83
+internal/cargo/lock.go	64	52
+internal/cargo/lock_flock.go	20	19
 internal/cargo/manifest.go	95	84
 internal/cargo/manifestws.go	265	249
 internal/cargo/workspace.go	65	60
@@ -38,7 +40,7 @@ internal/gen/cratecolumns.go	40	38
 internal/gen/docgen.go	35	35
 internal/gen/errindex.go	66	65
 internal/gen/errors.go	20	18
-internal/gen/gen.go	77	71
+internal/gen/gen.go	79	73
 internal/gen/godoc.go	20	20
 internal/gen/gomod.go	14	14
 internal/gen/handler.go	54	54
@@ -46,7 +48,7 @@ internal/gen/help.go	65	58
 internal/gen/include.go	178	165
 internal/gen/marks.go	68	60
 internal/gen/modfile.go	21	20
-internal/gen/nested.go	98	91
+internal/gen/nested.go	99	92
 internal/gen/output.go	80	77
 internal/gen/outrules.go	39	39
 internal/gen/plan.go	91	90
@@ -55,7 +57,7 @@ internal/gen/print.go	21	20
 internal/gen/program.go	76	71
 internal/gen/reference.go	21	21
 internal/gen/render.go	95	95
-internal/gen/repo.go	106	98
+internal/gen/repo.go	107	99
 internal/gen/roots.go	29	29
 internal/gen/rust.go	18	18
 internal/gen/rustconfig.go	142	133
@@ -63,8 +65,8 @@ internal/gen/rustdoctest.go	157	140
 internal/gen/rustfeatures.go	32	30
 internal/gen/rustmarkers.go	128	116
 internal/gen/rustoutput.go	69	67
-internal/gen/rustplan.go	216	193
-internal/gen/ruststates.go	124	121
+internal/gen/rustplan.go	241	216
+internal/gen/ruststates.go	127	124
 internal/gen/scan.go	145	135
 internal/gen/states.go	25	25
 internal/gen/text.go	55	55
