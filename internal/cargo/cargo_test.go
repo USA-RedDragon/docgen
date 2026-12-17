@@ -156,15 +156,29 @@ func TestNoManifest(t *testing.T) {
 	}
 }
 
+// TestStaleLock uses a crate with no dependencies, so that cargo reports the
+// stale lock without a look at the registry, whose state can change: a yanked
+// dependency stops the resolution before the --locked check.
 func TestStaleLock(t *testing.T) {
 	t.Parallel()
 	needCargo(t)
-	dir := copyDir(t, fixture)
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"Cargo.toml": "[package]\nname = \"stale\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+		"src/lib.rs": "",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	lock := filepath.Join(dir, "Cargo.lock")
 	if err := os.WriteFile(lock, []byte("# stale\nversion = 4\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, errOut, err := newRunner(t).Run(t.Context(), dir, "build", "--locked", "--offline", "-p", "limits")
+	_, errOut, err := newRunner(t).Run(t.Context(), dir, "build", "--locked", "--offline")
 	if err == nil {
 		t.Fatal("build with a stale lock succeeded")
 	}
