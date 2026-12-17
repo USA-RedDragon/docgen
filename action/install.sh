@@ -219,10 +219,13 @@ native() {
   if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi
 }
 
-# rust decides whether to cache the Rust helper and the cargo registry. The
-# helper source decides its key, as the source of the action that the checkout
-# at ACTION_PATH holds; the cache directory also keys each build by its own
-# hash, so a key that is too coarse costs a rebuild and nothing else.
+# rust decides whether to cache the Rust helper, the cargo registry and the
+# cargo target directories of docgen. The helper source decides its key, as the
+# source of the action that the checkout at ACTION_PATH holds; the cache
+# directory also keys each build by its own hash, so a key that is too coarse
+# costs a rebuild and nothing else. The key of the target directories is a
+# prefix: action.yml adds the hash of the Cargo.lock files, and restores the
+# newest cache with the prefix when no cache has the whole key.
 rust() {
   local want=${INPUT_RUST_CACHE:-auto} on=false
   case $want in
@@ -253,10 +256,13 @@ rust() {
           done | sha256
         )
       fi
-      local cargo_home=${CARGO_HOME:-$HOME/.cargo}
+      local cargo_home=${CARGO_HOME:-$HOME/.cargo} rustc_hash
+      rustc_hash=$(rustc -vV | sha256)
       echo "helper_dir=$(native "$(user_cache_dir)/docgen/rust-helper")"
-      echo "helper_key=docgen-rust-helper-${RUNNER_OS:-}-${RUNNER_ARCH:-}-$srchash-$(rustc -vV | sha256)"
+      echo "helper_key=docgen-rust-helper-${RUNNER_OS:-}-${RUNNER_ARCH:-}-$srchash-$rustc_hash"
       echo "cargo_home=$(native "$cargo_home")"
+      echo "target_dir=$(native "$(user_cache_dir)/docgen/cargo-target")"
+      echo "target_key=docgen-cargo-target-${RUNNER_OS:-}-${RUNNER_ARCH:-}-$rustc_hash"
     fi
   } >>"$GITHUB_OUTPUT"
 }

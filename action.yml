@@ -52,7 +52,7 @@ inputs:
     required: false
     default: ''
   rust-cache:
-    description: Cache the build of the docgen Rust helper and the cargo registry. auto caches when rustc is on PATH and the working directory has a Cargo.toml up to three levels down; true and false force it.
+    description: Cache the build of the docgen Rust helper, the cargo registry and the cargo target directories of docgen. auto caches when rustc is on PATH and the working directory has a Cargo.toml up to three levels down; true and false force it.
     required: false
     default: auto
   comment:
@@ -153,6 +153,17 @@ runs:
           ${{ steps.rust.outputs.cargo_home }}/git/db
         key: docgen-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: docgen-cargo-${{ runner.os }}-${{ runner.arch }}-
+
+    # docgen builds each Cargo workspace into its own directory in the user
+    # cache, and cargo reuses what is still current there. A cache of an older
+    # Cargo.lock still holds most dependencies, so a partial hit restores it.
+    - name: Cache the docgen cargo target directories
+      if: steps.rust.outputs.enabled == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.rust.outputs.target_dir }}
+        key: ${{ steps.rust.outputs.target_key }}-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: ${{ steps.rust.outputs.target_key }}-
 
     - name: Run docgen
       id: docgen

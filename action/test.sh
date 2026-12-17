@@ -270,9 +270,32 @@ if ! grep -qx "helper_dir=$work/home/.cache/docgen/rust-helper" "$out" ||
 else
   pass "the rust plan names the helper directory, key and cargo home"
 fi
+rustc_hash=$(grep '^helper_key=' "$out" | sed 's/.*-//')
+if ! grep -qx "target_dir=$work/home/.cache/docgen/cargo-target" "$out" ||
+  ! grep -qx "target_key=docgen-cargo-target-Linux-X64-$rustc_hash" "$out"; then
+  fail "rust plan target outputs: $(cat "$out")"
+else
+  pass "the rust plan names the target directories and their key, with the rustc hash"
+fi
+(cd "$work/proj-go" && PATH=$work/rustbin:$PATH GITHUB_OUTPUT=$work/off.out RUNNER_OS=Linux RUNNER_ARCH=X64 HOME=$work/home \
+  XDG_CACHE_HOME= CARGO_HOME= ACTION_PATH=$here/.. INPUT_RUST_CACHE=auto "$install" rust >"$work/out" 2>&1)
+if grep -q '^target_' "$work/off.out"; then
+  fail "a plan with the caches off names target directories: $(cat "$work/off.out")"
+else
+  pass "a plan with the caches off names no target directories"
+fi
+(cd "$work/proj-rust" && PATH=$work/rustbin:$PATH GITHUB_OUTPUT=$work/xdg.out RUNNER_OS=Linux RUNNER_ARCH=ARM64 HOME=$work/home \
+  XDG_CACHE_HOME=$work/xdg CARGO_HOME= ACTION_PATH=$here/.. INPUT_RUST_CACHE=true "$install" rust >"$work/out" 2>&1)
+if ! grep -qx "target_dir=$work/xdg/docgen/cargo-target" "$work/xdg.out" ||
+  ! grep -qx "target_key=docgen-cargo-target-Linux-ARM64-$rustc_hash" "$work/xdg.out"; then
+  fail "rust plan with XDG_CACHE_HOME: $(cat "$work/xdg.out")"
+else
+  pass "the target directories follow XDG_CACHE_HOME and the runner architecture"
+fi
 (cd "$work/proj-rust" && PATH=$work/rustbin:$PATH GITHUB_OUTPUT=$out RUNNER_OS=macOS RUNNER_ARCH=ARM64 HOME=$work/home \
   CARGO_HOME=$work/ch ACTION_PATH=$here/.. INPUT_RUST_CACHE=auto "$install" rust >"$work/out" 2>&1)
-if ! grep -qx "helper_dir=$work/home/Library/Caches/docgen/rust-helper" "$out" || ! grep -qx "cargo_home=$work/ch" "$out"; then
+if ! grep -qx "helper_dir=$work/home/Library/Caches/docgen/rust-helper" "$out" || ! grep -qx "cargo_home=$work/ch" "$out" ||
+  ! grep -qx "target_dir=$work/home/Library/Caches/docgen/cargo-target" "$out"; then
   fail "rust plan on macOS: $(cat "$out")"
 else
   pass "the rust plan follows the macOS cache directory and CARGO_HOME"
