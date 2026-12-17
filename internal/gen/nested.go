@@ -194,7 +194,8 @@ func (g *Generator) nestedGenerator(ctx context.Context, r *nestedRun, work, ses
 	inner.session = g.session.Nested()
 	inner.session.SetWorkspace(sampleWorkspace(g.session.Workspace(), g.mod.RootDir(r.root), work))
 	inner.slots = g.slots
-	inner.rust = inner.newRustSet(g.rust.helper)
+	inner.cargoCache = g.cargoCache
+	inner.rust = inner.newRustSet(g.rust.helper, false)
 	inner.fetcher = g.fetcher
 	inner.offline = g.offline
 	inner.depth = g.depth - 1

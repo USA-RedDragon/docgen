@@ -51,9 +51,16 @@ func setup(t *testing.T, files map[string]string) (string, *Generator) {
 	return root, generator(t, root)
 }
 
+// testOptions returns the Options of a test: a helper cache and a cache of
+// cargo target directories of its own, outside the user cache.
+func testOptions(t *testing.T) Options {
+	t.Helper()
+	return Options{RustHelperDir: filepath.Join(t.TempDir(), "rust-helper"), CargoTargetDir: filepath.Join(t.TempDir(), "cargo-target")}
+}
+
 func generator(t *testing.T, root string) *Generator {
 	t.Helper()
-	g, err := New(root, root, io.Discard, Options{RustHelperDir: filepath.Join(t.TempDir(), "rust-helper")})
+	g, err := New(root, root, io.Discard, testOptions(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +336,7 @@ func TestRunCanceled(t *testing.T) {
 func TestJobsZeroLeavesSessionJobsAtZero(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	g, err := New(root, root, io.Discard, Options{RustHelperDir: filepath.Join(t.TempDir(), "rust-helper")})
+	g, err := New(root, root, io.Discard, testOptions(t))
 	if err != nil {
 		t.Fatal(err)
 	}

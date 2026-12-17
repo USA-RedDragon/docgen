@@ -149,7 +149,8 @@ func (g *Generator) remoteRun(ctx context.Context, w *pool, r *repoRun) {
 	}
 	inner.session.SetWorkspace(workspace)
 	inner.slots = g.slots
-	inner.rust = inner.newRustSet(g.rust.helper)
+	inner.cargoCache = g.cargoCache
+	inner.rust = inner.newRustSet(g.rust.helper, !remote.Local(r.repo.URL))
 	inner.rust.features = g.rust.features
 	inner.level = g.level
 	inner.fetcher = g.fetcher

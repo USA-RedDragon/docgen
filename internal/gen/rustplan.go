@@ -20,6 +20,10 @@ import (
 // has its own rustSet, with its own session and module directory.
 type rustSet struct {
 	runner *cargo.Runner
+	// copies is the runner of the cargo commands on a copy of the workspace,
+	// which build into the temporary directory of the session: a copy is at a
+	// new path in each run, so its build output is of no use to a later run.
+	copies *cargo.Runner
 	dir    string
 	helper *rustsrc.Helper
 	once   sync.Once
@@ -32,10 +36,23 @@ type rustSet struct {
 }
 
 // newRustSet returns the rustSet of g, with the helper h. Each cargo command
-// takes one slot of g, and the Rust work of a plan holds none of its own.
-func (g *Generator) newRustSet(h *rustsrc.Helper) *rustSet {
+// takes one slot of g, and the Rust work of a plan holds none of its own. With
+// keep true, the cargo commands on the workspace build into its target
+// directory in the cache directory of g, which later runs reuse; a workspace at
+// a new path in each run, such as the copy of a nested run, keeps nothing.
+func (g *Generator) newRustSet(h *rustsrc.Helper, keep bool) *rustSet {
+	runner := &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire}
+	if keep {
+		runner.Workspace = g.mod.Dir
+		if dir := g.cargoDir(); dir != "" {
+			runner.Workspace = dir
+		}
+		runner.CacheDir = g.cargoCache
+		runner.Log = g.log
+	}
 	return &rustSet{
-		runner: &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire},
+		runner: runner,
+		copies: &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire},
 		dir:    g.mod.Dir,
 		helper: h,
 		builds: map[string]*rustBuild{},
@@ -291,8 +308,8 @@ func (g *Generator) rustPrepare(ctx context.Context, rp *rustPlan) {
 		}
 	}
 	var wg sync.WaitGroup
-	wg.Go(func() { g.rustValues(ctx, r, ws, rp) })
-	g.rustStates(ctx, r, ws, rp, &wg)
+	wg.Go(func() { g.rustValues(ctx, g.rust.copies, ws, rp) })
+	g.rustStates(ctx, g.rust.copies, ws, rp, &wg)
 	wg.Wait()
 }
 

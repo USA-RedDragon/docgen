@@ -76,7 +76,7 @@ func builtHelper(t *testing.T) string {
 	t.Helper()
 	s := &gocmd.Session{}
 	t.Cleanup(func() { _ = s.Close() })
-	h := &rustsrc.Helper{CacheDir: testOptions().rustHelperDir}
+	h := &rustsrc.Helper{CacheDir: sharedOptions().rustHelperDir}
 	bin, err := h.Path(t.Context(), &cargo.Runner{Session: s})
 	if err != nil {
 		t.Fatal(err)

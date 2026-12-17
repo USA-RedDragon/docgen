@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -85,6 +86,7 @@ func runExec(t *testing.T, files map[string]string, opts Options) string {
 	}
 	writeTree(t, root, files)
 	opts.RustHelperDir = filepath.Join(t.TempDir(), "rust-helper")
+	opts.CargoTargetDir = filepath.Join(t.TempDir(), "cargo-target")
 	var log strings.Builder
 	g, err := New(root, root, &log, opts)
 	if err != nil {
@@ -211,7 +213,9 @@ func TestExecWarmsCargoWithOneJob(t *testing.T) {
 	}
 	page := "<!-- docgen:output exec=\"cat " + record + "\" -->\n<!-- /docgen:output -->\n"
 	writeTree(t, root, map[string]string{"go.mod": goModText, "Cargo.toml": "[workspace]\nmembers = []\n", "docs/p.md": page})
-	g, err := New(root, root, io.Discard, Options{Jobs: 1, RustHelperDir: filepath.Join(t.TempDir(), "rust-helper")})
+	opts := testOptions(t)
+	opts.Jobs = 1
+	g, err := New(root, root, io.Discard, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +242,9 @@ func TestExecOfflineSkipsCargo(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTree(t, root, map[string]string{"Cargo.toml": "[workspace]\nmembers = []\n", "docs/p.md": execPage("echo x; exit 1")})
-	g, err := New(root, root, io.Discard, Options{Offline: true})
+	opts := testOptions(t)
+	opts.Offline = true
+	g, err := New(root, root, io.Discard, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,5 +254,8 @@ func TestExecOfflineSkipsCargo(t *testing.T) {
 	}
 	if _, err := os.Stat(record); err == nil {
 		t.Error("offline ran cargo")
+	}
+	if _, err := os.Stat(opts.CargoTargetDir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a run with no cargo command made the cache of target directories: %v", err)
 	}
 }

@@ -33,18 +33,28 @@ func TestMain(m *testing.M) {
 	}
 	code := m.Run()
 	_ = os.RemoveAll(filepath.Dir(holdCCBin()))
-	_ = os.RemoveAll(testOptions().rustHelperDir)
-	_ = os.RemoveAll(testOptions().repoCacheDir)
+	_ = os.RemoveAll(sharedOptions().rustHelperDir)
+	_ = os.RemoveAll(sharedOptions().repoCacheDir)
 	os.Exit(code)
 }
 
-// testOptions returns the options of a run of a test: a helper cache and a repo
-// cache that the tests of one process share, outside the user cache.
-func testOptions() runOptions {
+// sharedOptions returns the caches that the tests of one process share,
+// outside the user cache: a helper cache and a repo cache.
+func sharedOptions() runOptions {
 	return runOptions{
 		rustHelperDir: filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cli-test-rust-helper-%d", os.Getpid())),
 		repoCacheDir:  filepath.Join(os.TempDir(), fmt.Sprintf("docgen-cli-test-repos-%d", os.Getpid())),
 	}
+}
+
+// testOptions returns the options of a run of the test t: the caches of
+// sharedOptions, and a cache of cargo target directories of the test, which
+// the runs of the test share and its end removes.
+func testOptions(t *testing.T) runOptions {
+	t.Helper()
+	opts := sharedOptions()
+	opts.cargoTargetDir = filepath.Join(t.TempDir(), "cargo-target")
+	return opts
 }
 
 func needCargo(t *testing.T) {

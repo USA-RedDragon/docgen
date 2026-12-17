@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/rustfixture"
@@ -323,5 +324,169 @@ func TestPublished(t *testing.T) {
 		if got := p.Published(); got != want {
 			t.Errorf("%s: Published() = %v, want %v", name, got, want)
 		}
+	}
+}
+
+func TestCacheTargetDir(t *testing.T) {
+	t.Parallel()
+	cache := t.TempDir()
+	one, two := t.TempDir(), t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(one, link); err != nil {
+		t.Fatal(err)
+	}
+	dirs := map[string]string{}
+	for _, root := range []string{one, two, link, one + string(filepath.Separator) + "."} {
+		dir, err := CacheTargetDir(cache, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if filepath.Dir(dir) != cache {
+			t.Errorf("%s: target directory %s is not in %s", root, dir, cache)
+		}
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			t.Errorf("%s: %v", root, err)
+		}
+		dirs[root] = dir
+	}
+	if dirs[one] == dirs[two] {
+		t.Errorf("two workspaces share %s", dirs[one])
+	}
+	if dirs[link] != dirs[one] || dirs[one+string(filepath.Separator)+"."] != dirs[one] {
+		t.Errorf("one workspace has the directories %v", dirs)
+	}
+	if entries, _ := os.ReadDir(dirs[one]); len(entries) != 0 {
+		t.Errorf("CacheTargetDir left %v", entries)
+	}
+}
+
+func TestEnvCacheTargetDir(t *testing.T) {
+	t.Parallel()
+	r := newRunner(t)
+	r.Cargo = os.Args[0]
+	r.Environ = []string{"CARGO_TARGET_DIR=/user/target", "CARGO_BUILD_TARGET_DIR=/user/target"}
+	r.Workspace = t.TempDir()
+	r.CacheDir = t.TempDir()
+	env, err := r.Env()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := CacheTargetDir(r.CacheDir, r.Workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range env {
+		if v, ok := strings.CutPrefix(e, "CARGO_TARGET_DIR="); ok {
+			got = append(got, v)
+		}
+		if strings.HasPrefix(e, "CARGO_BUILD_TARGET_DIR=") {
+			t.Errorf("env has %s", e)
+		}
+	}
+	if !slices.Equal(got, []string{want}) {
+		t.Errorf("CARGO_TARGET_DIR %q, want %q", got, want)
+	}
+}
+
+// TestUnwritableCacheFallsBack makes the cache of the target directories read
+// only: the commands then build into the session, with one line in the log.
+func TestUnwritableCacheFallsBack(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to a read-only directory")
+	}
+	cache := t.TempDir()
+	if err := os.Chmod(cache, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(cache, 0o700) })
+	var log strings.Builder
+	r := newRunner(t)
+	r.Cargo = os.Args[0]
+	r.Workspace = t.TempDir()
+	r.CacheDir = filepath.Join(cache, "cargo-target")
+	r.Log = &log
+	for range 3 {
+		dir, err := r.TargetDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		tmp, _ := r.Session.TempDir()
+		if dir != filepath.Join(tmp, TargetDirName) {
+			t.Errorf("target directory %s, want the one of the session in %s", dir, tmp)
+		}
+	}
+	if n := strings.Count(log.String(), "\n"); n != 1 || !strings.Contains(log.String(), "temporary directory of the run") {
+		t.Errorf("log %q, want one line", log.String())
+	}
+}
+
+// TestNoCargoUsesNoCache checks that a Runner with no cargo makes no target
+// directory in the cache.
+func TestNoCargoUsesNoCache(t *testing.T) {
+	t.Parallel()
+	r := newRunner(t)
+	r.Cargo = filepath.Join(t.TempDir(), "cargo")
+	r.Workspace = t.TempDir()
+	r.CacheDir = filepath.Join(t.TempDir(), "cargo-target")
+	if _, err := r.Open(t.Context(), fixture); !errors.Is(err, ErrNotFound) {
+		t.Errorf("error %v", err)
+	}
+	if _, err := r.TargetDir(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(r.CacheDir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the cache exists: %v", err)
+	}
+}
+
+// TestBuildReusesCacheTargetDir builds one binary in two Runners with their own
+// sessions, as two runs: the second builds nothing, so the binary keeps its
+// modification time, and the workspace has no target directory.
+func TestBuildReusesCacheTargetDir(t *testing.T) {
+	t.Parallel()
+	needCargo(t)
+	ws := t.TempDir()
+	for name, text := range map[string]string{
+		"Cargo.toml":  "[package]\nname = \"reuse\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+		"Cargo.lock":  "version = 3\n\n[[package]]\nname = \"reuse\"\nversion = \"0.1.0\"\n",
+		"src/main.rs": "fn main() {}\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(ws, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(ws, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cache := t.TempDir()
+	build := func() (string, time.Time) {
+		r := newRunner(t)
+		r.Workspace = ws
+		r.CacheDir = cache
+		exe, err := r.Build(t.Context(), ws, "reuse", "bin", "reuse", "--offline")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(exe, cache) {
+			t.Errorf("executable %s is not in %s", exe, cache)
+		}
+		info, err := os.Stat(exe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Session.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return exe, info.ModTime()
+	}
+	exe1, mod1 := build()
+	exe2, mod2 := build()
+	if exe1 != exe2 || !mod1.Equal(mod2) {
+		t.Errorf("the second build made %s at %v, the first %s at %v", exe2, mod2, exe1, mod1)
+	}
+	if _, err := os.Stat(filepath.Join(ws, "target")); err == nil {
+		t.Error("a target directory appeared in the workspace")
 	}
 }

@@ -32,6 +32,9 @@ type runOptions struct {
 	// repoCacheDir is the gen.Options.RepoCacheDir of the run. Tests set it,
 	// so that they do not fetch into the user cache.
 	repoCacheDir string
+	// cargoTargetDir is the gen.Options.CargoTargetDir of the run. Tests set
+	// it, so that they do not build into the user cache.
+	cargoTargetDir string
 }
 
 // fileOptions returns the options of the config file of the repository at root.
@@ -150,21 +153,22 @@ func runTo(ctx context.Context, dir string, args []string, stdout, stderr io.Wri
 		return 1
 	}
 	g, err := gen.New(root, abs(root, cfg.Module), stderr, gen.Options{
-		Jobs:          cfg.Jobs,
-		Tags:          cfg.buildTags(),
-		Features:      cfg.cargoFeatures(),
-		Diff:          *diff,
-		Audit:         cmd == cmdCheck,
-		Depth:         cfg.Depth,
-		Print:         cfg.Print,
-		Vars:          cfg.Vars,
-		VarsFile:      varsFile(c, dir, root),
-		Settings:      copySettings,
-		RustHelperDir: opts.rustHelperDir,
-		RustHelper:    rustHelper(dir),
-		Repos:         cfg.remoteRepos(),
-		Offline:       cfg.Offline,
-		RepoCacheDir:  opts.repoCacheDir,
+		Jobs:           cfg.Jobs,
+		Tags:           cfg.buildTags(),
+		Features:       cfg.cargoFeatures(),
+		Diff:           *diff,
+		Audit:          cmd == cmdCheck,
+		Depth:          cfg.Depth,
+		Print:          cfg.Print,
+		Vars:           cfg.Vars,
+		VarsFile:       varsFile(c, dir, root),
+		Settings:       copySettings,
+		RustHelperDir:  opts.rustHelperDir,
+		RustHelper:     rustHelper(dir),
+		Repos:          cfg.remoteRepos(),
+		Offline:        cfg.Offline,
+		RepoCacheDir:   opts.repoCacheDir,
+		CargoTargetDir: opts.cargoTargetDir,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "docgen:", err)

@@ -53,6 +53,8 @@ type Generator struct {
 	vars     map[string]string
 	varsFile string
 	rust     *rustSet
+	// cargoCache is Options.CargoTargetDir, and nested runs share it.
+	cargoCache string
 	// repos holds the entries of the repos setting, by name.
 	repos map[string]remote.Repo
 	// fetcher fetches the repositories of the run, and nested runs share it.
@@ -114,6 +116,10 @@ type Options struct {
 	// RepoCacheDir holds the checkouts of the repos, and "" means repos in the
 	// docgen directory of the user cache.
 	RepoCacheDir string
+	// CargoTargetDir holds a target directory for each Cargo workspace, which
+	// each run reuses (see cargo.CacheTargetDir), and "" means cargo-target in
+	// the docgen directory of the user cache.
+	CargoTargetDir string
 }
 
 // A lockedWriter serializes writes, so that the lines of concurrent work stay
@@ -171,7 +177,8 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 		offline:  opts.Offline,
 	}
 	g.fetcher = &remote.Fetcher{CacheDir: opts.RepoCacheDir, Offline: opts.Offline, Log: g.log, TempDir: g.session.TempDir}
-	g.rust = g.newRustSet(&rustsrc.Helper{CacheDir: opts.RustHelperDir, Bin: opts.RustHelper})
+	g.cargoCache = opts.CargoTargetDir
+	g.rust = g.newRustSet(&rustsrc.Helper{CacheDir: opts.RustHelperDir, Bin: opts.RustHelper}, true)
 	g.rust.features = opts.Features
 	return g, nil
 }

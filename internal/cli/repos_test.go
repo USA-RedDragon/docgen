@@ -76,7 +76,7 @@ func docgenIn(t *testing.T, dir, cache string, args ...string) (int, string) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	opts := testOptions()
+	opts := testOptions(t)
 	opts.repoCacheDir = cache
 	rc := runTo(t.Context(), dir, args, os.Stdout, f, opts)
 	b, _ := os.ReadFile(f.Name())
