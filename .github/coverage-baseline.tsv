@@ -28,7 +28,7 @@ internal/excerpt/toml.go	279	261
 internal/excerpt/yaml.go	145	139
 internal/gen/audit.go	47	45
 internal/gen/broken.go	53	51
-internal/gen/cargo.go	219	206
+internal/gen/cargo.go	234	221
 internal/gen/cconst.go	27	27
 internal/gen/code.go	71	69
 internal/gen/config.go	39	39
@@ -37,6 +37,7 @@ internal/gen/configulator.go	15	15
 internal/gen/const.go	24	24
 internal/gen/copy.go	44	33
 internal/gen/cratecolumns.go	40	38
+internal/gen/cratehide.go	28	28
 internal/gen/docgen.go	35	35
 internal/gen/errindex.go	66	65
 internal/gen/errors.go	20	18
@@ -52,7 +53,7 @@ internal/gen/nested.go	99	92
 internal/gen/output.go	80	77
 internal/gen/outrules.go	39	39
 internal/gen/plan.go	91	90
-internal/gen/pool.go	37	35
+internal/gen/pool.go	37	36
 internal/gen/print.go	21	20
 internal/gen/program.go	76	71
 internal/gen/reference.go	21	21
