@@ -53,6 +53,10 @@ func Packages(ctx context.Context, mod *gomod.Module, session *gocmd.Session, pk
 		_, s.failed = mod.PkgPath(".")
 		return s, nil
 	}
+	if !session.Found() {
+		s.failed = loadError(exec.ErrNotFound)
+		return s, nil
+	}
 	env, err := session.Env(ctx)
 	if err != nil {
 		return nil, err

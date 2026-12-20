@@ -55,6 +55,8 @@ type Generator struct {
 	rust     *rustSet
 	// cargoCache is Options.CargoTargetDir, and nested runs share it.
 	cargoCache string
+	// cargoPath is Options.CargoPath, and nested runs share it.
+	cargoPath string
 	// repos holds the entries of the repos setting, by name.
 	repos map[string]remote.Repo
 	// fetcher fetches the repositories of the run, and nested runs share it.
@@ -70,6 +72,11 @@ type Generator struct {
 
 // Options holds the settings of a Generator.
 type Options struct {
+	// GoPath is the go command, and "" means go on PATH. The load of Go
+	// packages needs the go command on PATH and fails when GoPath is not found.
+	GoPath string
+	// CargoPath is the cargo command, and "" means cargo on PATH.
+	CargoPath string
 	// Jobs limits the work that runs at the same time, and 0 means the number
 	// of CPUs. A value other than 0 is also the -p of the go commands.
 	Jobs int
@@ -161,7 +168,7 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 	}
 	g := &Generator{
 		mod:      mod,
-		session:  &gocmd.Session{Jobs: opts.Jobs, Tags: opts.Tags},
+		session:  &gocmd.Session{Go: opts.GoPath, Jobs: opts.Jobs, Tags: opts.Tags},
 		log:      &lockedWriter{w: log},
 		pages:    opts.Pages,
 		wantDiff: opts.Diff,
@@ -178,6 +185,7 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 	}
 	g.fetcher = &remote.Fetcher{CacheDir: opts.RepoCacheDir, Offline: opts.Offline, Log: g.log, TempDir: g.session.TempDir}
 	g.cargoCache = opts.CargoTargetDir
+	g.cargoPath = opts.CargoPath
 	g.rust = g.newRustSet(&rustsrc.Helper{CacheDir: opts.RustHelperDir, Bin: opts.RustHelper}, true)
 	g.rust.features = opts.Features
 	return g, nil

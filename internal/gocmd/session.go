@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -18,6 +19,8 @@ import (
 // zero value is ready to use. The methods are safe for concurrent use, other than
 // SetWorkspace, which comes before the first command.
 type Session struct {
+	// Go is the go command, and "" means go on PATH.
+	Go        string
 	Jobs      int
 	Tags      []string
 	mu        sync.Mutex
@@ -32,7 +35,7 @@ type Session struct {
 // Nested returns a session with the settings of s. Its temporary directory is
 // in the one of s, and it reads the saved GOFLAGS of s.
 func (s *Session) Nested() *Session {
-	return &Session{Jobs: s.Jobs, Tags: s.Tags, parent: s}
+	return &Session{Go: s.Go, Jobs: s.Jobs, Tags: s.Tags, parent: s}
 }
 
 // SetWorkspace sets the GOWORK value of the go commands of the session.
@@ -108,7 +111,7 @@ func (s *Session) savedGoflags(ctx context.Context) (string, error) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, ToolTimeout)
 		defer cancel()
-		out, errOut, err := Run(ctx, dir, os.Environ(), "env", "GOFLAGS")
+		out, errOut, err := s.RunEnv(ctx, dir, os.Environ(), "env", "GOFLAGS")
 		if err != nil {
 			s.savedErr = fmt.Errorf("go env GOFLAGS: %w\n%s", err, errOut)
 			return
@@ -161,7 +164,27 @@ func (s *Session) Run(ctx context.Context, dir string, args ...string) (string, 
 	if err != nil {
 		return "", "", err
 	}
-	return Run(ctx, dir, env, args...)
+	return s.RunEnv(ctx, dir, env, args...)
+}
+
+// Command returns the go command of the session.
+func (s *Session) Command() string {
+	if s.Go == "" {
+		return "go"
+	}
+	return s.Go
+}
+
+// Found reports whether the go command of the session exists.
+func (s *Session) Found() bool {
+	_, err := exec.LookPath(s.Command())
+	return err == nil
+}
+
+// RunEnv runs the go command of the session with args in dir and the
+// environment env, as the package function Run does.
+func (s *Session) RunEnv(ctx context.Context, dir string, env []string, args ...string) (string, string, error) {
+	return RunCommand(ctx, s.Command(), dir, env, args...)
 }
 
 // Close removes the temporary directory of the session and all that it holds.

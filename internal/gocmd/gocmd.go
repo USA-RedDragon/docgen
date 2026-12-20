@@ -101,7 +101,13 @@ func goflagsTags(s string) []string {
 // Run runs go with args in dir and returns its standard output and standard
 // error. The process rules are those of proc.Run.
 func Run(ctx context.Context, dir string, env []string, args ...string) (string, string, error) {
-	return proc.Run(ctx, dir, env, "go", args...)
+	return RunCommand(ctx, "go", dir, env, args...)
+}
+
+// RunCommand is Run with the go command name, which is looked up on PATH unless
+// it holds a path separator.
+func RunCommand(ctx context.Context, name, dir string, env []string, args ...string) (string, string, error) {
+	return proc.Run(ctx, dir, env, name, args...)
 }
 
 // RunGroup runs cmd in a process group of its own, with the rules of proc.Run.

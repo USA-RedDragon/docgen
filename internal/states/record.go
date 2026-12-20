@@ -262,7 +262,7 @@ func (rc *Recorder) runRecorded(ctx context.Context, ip, ovPath string, runRe []
 	if err != nil {
 		return err
 	}
-	out, errOut, err := gocmd.Run(ctx, rc.mod.Dir, env, args...)
+	out, errOut, err := rc.session.RunEnv(ctx, rc.mod.Dir, env, args...)
 	if err != nil {
 		return fmt.Errorf("go test with the state hook: %w\n%s%s", err, out, errOut)
 	}

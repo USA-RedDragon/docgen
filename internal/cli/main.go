@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -35,6 +36,16 @@ type runOptions struct {
 	// cargoTargetDir is the gen.Options.CargoTargetDir of the run. Tests set
 	// it, so that they do not build into the user cache.
 	cargoTargetDir string
+	// cargoPath is the gen.Options.CargoPath of the run. Tests set it to hide
+	// cargo or to run another program.
+	cargoPath string
+	// goPath is the gen.Options.GoPath of the run. Tests set it to hide the go
+	// command or to run a shim.
+	goPath string
+	// rustHelper replaces the helper of the environment variable
+	// rustsrc.BinEnv when it is not "". Tests set it, so that they do not
+	// change the environment.
+	rustHelper string
 }
 
 // fileOptions returns the options of the config file of the repository at root.
@@ -164,7 +175,9 @@ func runTo(ctx context.Context, dir string, args []string, stdout, stderr io.Wri
 		VarsFile:       varsFile(c, dir, root),
 		Settings:       copySettings,
 		RustHelperDir:  opts.rustHelperDir,
-		RustHelper:     rustHelper(dir),
+		RustHelper:     cmp.Or(opts.rustHelper, rustHelper(dir)),
+		GoPath:         opts.goPath,
+		CargoPath:      opts.cargoPath,
 		Repos:          cfg.remoteRepos(),
 		Offline:        cfg.Offline,
 		RepoCacheDir:   opts.repoCacheDir,
