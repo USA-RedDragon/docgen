@@ -38,12 +38,13 @@
 //	module: v2
 //	tags: integration,linux
 //	jobs: 4
+//	timeout: 30m
 //	features: serde,core-a/strict
 //	vars:
 //	  version: v1.2.3
 //
 // The `DOCGEN_` variables, such as `DOCGEN_DOCS`, override the file,
-// and the directory argument and the flags `-module`, `-tags`, `-jobs`, `-features`,
+// and the directory argument and the flags `-module`, `-tags`, `-jobs`, `-timeout`, `-features`,
 // `-all-features` and `-no-default-features` override both. The argument is relative to the working directory. `-config` names
 // another file, with the extension .yaml or .yml. An unknown key is an error.
 //
@@ -52,6 +53,19 @@
 //     `_` and `.`. A `-tags` in `GOFLAGS` also applies.
 //   - `jobs` is the `-p` of each go command. 0 adds no `-p`. The limits are on the
 //     page Configuration of the documentation.
+//   - `timeout` limits each command that docgen runs: an example, an `exec=`,
+//     `cmd=`, `bin=` or `example=` program, the tests that read a Go or Rust
+//     value, the tests that record states, a doctest, a cargo command and a
+//     download of the warm-up. It is a Go duration, such as `10m`, `90s` or
+//     `1h30m`, and the default is `10m`. 0 sets no limit; a value below 0 or
+//     that is not a duration is an error. A command that the limit stops fails
+//     with `stopped after the 10m0s timeout; raise timeout in .docgen.yaml or
+//     with -timeout (0 for no limit)`, with the command before it, and an
+//     interrupt keeps its own error. A build or a run of a tool for
+//     `docgen:usage` and `docgen:configulator`, and `go env GOFLAGS`, get half
+//     of it, 5 minutes by default, and the tests that record the states of a Go
+//     package get twice it, 20 minutes by default. Nested `docgen:docgen` and
+//     `repo=` runs use the value of the outer run.
 //   - `depth` limits nested `docgen:docgen` markers. The default is 1, so a marker
 //     in a page of the repository works and a marker in a page of its `root` is an
 //     error. The value is at most 8, and 0 makes each such marker an error. Only
@@ -1394,9 +1408,9 @@
 // versions of `Cargo.lock`. The markers of one run read the workspace once and
 // build each binary and example once. Each cargo command, and each program that
 // a cargo build made, counts toward the limit on commands at once, as a go
-// command does. Each one stops after 10 minutes, the limit of a run of a Go
-// example, since a cold build of a crate with many dependencies can take longer
-// than the 5 minutes of a Go build. A `jobs` value other than 0 is the
+// command does. Each one stops after the `timeout` setting, 10 minutes by default,
+// since a cold build of a crate with many dependencies can take longer than the
+// 5 minutes that a Go build gets. A `jobs` value other than 0 is the
 // `CARGO_BUILD_JOBS` of each command.
 //
 // cargo builds each workspace into a target directory of its own in the user

@@ -116,7 +116,7 @@ A machine of a Rust crate has its own rules, which docgen:states lists.
 - An inline marker at the start of a line starts an HTML block in Markdown, so its backticks show as text. Put text before the marker.
 - The body of a block marker gets no prefix, so a block marker in a list or a blockquote has its generated body outside the list or the quote.
 - A Rust crate that does not build in test mode with its dev-dependencies fails the markers that need a value, a doctest or a state run. The markers that read only the source still work.
-- A cold build of a crate with many dependencies can take minutes. Each cargo command stops after 10 minutes.
+- A cold build of a crate with many dependencies can take minutes. Each cargo command stops after the [`timeout`](../reference/configuration.md#limit-the-time-of-each-command) setting, 10 minutes by default, and the error names the timeout.
 - `docgen:errors` lists only the names that resolve. A doc comment that names an error that does not exist adds no row and no error.
 
 ## Network and resources

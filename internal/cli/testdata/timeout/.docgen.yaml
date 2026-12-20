@@ -1,0 +1,2 @@
+# Longer than the default for a cold build.
+timeout: 90m

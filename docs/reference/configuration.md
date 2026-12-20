@@ -10,6 +10,7 @@ The settings of `docgen`, with the key in `.docgen.yaml`, the environment variab
 | `docs`                | string         | `.`     | `DOCGEN_DOCS`                | —                       | directory to scan for Markdown pages, relative to the repository root                               |
 | `module`              | string         | `.`     | `DOCGEN_MODULE`              | `--module`              | directory of the Go module, relative to the repository root                                         |
 | `jobs`                | integer        | `0`     | `DOCGEN_JOBS`                | `--jobs`                | -p of each go command; 0 leaves it to go                                                            |
+| `timeout`             | string         | `10m`   | `DOCGEN_TIMEOUT`             | `--timeout`             | limit of each command that docgen runs, as a Go duration such as 90s or 1h30m; 0 sets no limit      |
 | `tags`                | string         |         | `DOCGEN_TAGS`                | `--tags`                | comma-separated build tags of each go command and package load                                      |
 | `depth`               | integer        | `1`     | `DOCGEN_DEPTH`               | —                       | levels of nested docgen:docgen markers; 0 allows none                                               |
 | `print`               | string         | `go`    | `DOCGEN_PRINT`               | —                       | how a marker with no print= prints a value: go, raw, config, display or debug; raw runs no code     |
@@ -30,6 +31,7 @@ The settings of `docgen`, with the key in `.docgen.yaml`, the environment variab
 - `vars` holds the values of the [`docgen:var`](markers.md#docgenvar) and [`docgen:text`](markers.md#docgentext) markers. It is a setting of the file only. A key has letters, digits, `_` and `-`.
 - `module` is the directory of the Go module, and of the Cargo workspace with the `Cargo.toml` that `crate=` markers read. A repository with a workspace and no `go.mod` needs no other setting.
 - `jobs` is the `-p` of each go command, and the `CARGO_BUILD_JOBS` of each cargo command, an integer up to <!-- docgen:const pkg=internal/cli name=maxJobs -->`1024`<!-- /docgen:const -->. 0 adds no `-p`. At most <!-- docgen:const pkg=internal/gen name=maxCommands -->`8`<!-- /docgen:const --> go commands run at once for any value. Use it to limit a small CI runner.
+- `timeout` limits each command that docgen runs. See [Limit the time of each command](#limit-the-time-of-each-command).
 - `tags` holds letters, digits, `_` and `.`, separated by commas. A `-tags` in `GOFLAGS` also applies.
 - `features` is a list of Cargo features, separated by commas or white space, for each cargo command of a Rust marker. An entry is a feature, which applies to each crate that has it, or `crate/feature`, which applies to one crate. An unknown crate or feature is an error that lists the choices. `all-features` and `no-default-features` are `true` or `false`. A Rust marker can replace each of them with `features=`, `allfeatures=` or `nodefaultfeatures=`. See [Cargo features](markers.md#cargo-features).
 - `repos` names the other repositories that markers with `repo=` read, each with `url`, and `ref` or `branch`, and optionally `module`, `web` and `mount`. It is a setting of the file only. `mount` maps paths of that repository, a directory with `/` at its end or a file, to the paths of this repository that publish them, so that a link of a page that [`docgen:include`](markers.md#docgeninclude) copies goes to the page here and not to the web. The longest key that holds a path wins, and a path under no key is a URL at the commit. See [Remote repositories](markers.md#remote-repositories) and [Quote another repository](../guides/remote-repos.md).
@@ -47,6 +49,7 @@ docs: documentation
 module: v2
 tags: integration,linux
 jobs: 4
+timeout: 30m
 features: serde,core-a/strict
 vars:
   version: v1.2.3
@@ -74,6 +77,74 @@ repos:
       README.md: docs/rust.md
 offline: false
 ```
+
+## Limit the time of each command
+
+`timeout` is one limit for each command that docgen runs: an example and an `Example` run, the Go and Rust value tests, the programs of `exec=`, `cmd=`, `bin=` and `example=`, cargo builds and `cargo test`, doctests, the downloads of the warm-up, and the recording of states. It is a Go duration, such as `10m`, `90s` or `1h30m`. The default is `10m`, and 0 sets no limit. A negative value, or a value that is not a duration, is an error that names `timeout`. A bare number other than 0 has no unit, so it is an error too.
+
+For the smaller jobs, docgen scales the setting, so the defaults stay as they were and one value moves them all:
+
+| Command | Limit | With the default |
+|---|---|---|
+| An example, a program, a value test, a doctest, a cargo command, a download of the warm-up | `timeout` | 10 minutes |
+| A build or a run of a tool: `docgen:usage`, `docgen:configulator`, and `go env GOFLAGS` | half of `timeout` | 5 minutes |
+| The tests of a Go package that record states | twice `timeout` | 20 minutes |
+
+With `timeout: 0`, none of them has a limit. A `docgen:docgen` marker and a `repo=` run use the value of the outer run, and the `timeout` of a `.docgen.yaml` inside a `docgen:docgen` root is ignored.
+
+A cold Rust build on a small machine can take longer than 10 minutes. This file gives it more time:
+
+<!-- docgen:code file=internal/cli/testdata/timeout/.docgen.yaml -->
+```yaml
+# Longer than the default for a cold build.
+timeout: 90m
+```
+<!-- /docgen:code -->
+
+The same value from the environment or the command line:
+
+```sh
+DOCGEN_TIMEOUT=90m docgen check
+docgen check -timeout 90m
+docgen check -timeout 0   # no limit
+```
+
+A page whose commands finish inside the limit is filled as it is with no limit:
+
+<!-- docgen:docgen root=internal/cli/testdata/timeout page=docs/guide-timeout.md -->
+#### Before
+
+```
+# Deploy log
+
+The deploy script prints:
+
+<!-- docgen:output exec="echo deployed" -->
+<!-- /docgen:output -->
+```
+
+#### After
+
+````
+# Deploy log
+
+The deploy script prints:
+
+<!-- docgen:output exec="echo deployed" -->
+```text
+deployed
+```
+<!-- /docgen:output -->
+````
+<!-- /docgen:docgen -->
+
+When the limit stops a command, docgen sends it an interrupt, and the error names the command and the limit:
+
+```text
+cargo test: stopped after the 10m0s timeout; raise timeout in .docgen.yaml or with -timeout (0 for no limit)
+```
+
+A Ctrl-C does not read as a timeout: the error of the command stays an interrupt.
 
 ## Order of precedence
 
