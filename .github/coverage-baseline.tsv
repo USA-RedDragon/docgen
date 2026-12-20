@@ -9,7 +9,7 @@ internal/cargo/workspace.go	65	60
 internal/cli/config.go	49	49
 internal/cli/config_configulator.go	406	136
 internal/cli/copyconfig.go	26	23
-internal/cli/main.go	85	83
+internal/cli/main.go	85	82
 internal/cli/root.go	11	11
 internal/cli/yaml.go	7	7
 internal/defaults/defaults.go	13	13
@@ -41,7 +41,7 @@ internal/gen/cratehide.go	28	28
 internal/gen/docgen.go	35	35
 internal/gen/errindex.go	66	65
 internal/gen/errors.go	20	18
-internal/gen/gen.go	79	73
+internal/gen/gen.go	81	75
 internal/gen/godoc.go	20	20
 internal/gen/gomod.go	14	14
 internal/gen/handler.go	54	54
@@ -49,16 +49,16 @@ internal/gen/help.go	65	58
 internal/gen/include.go	178	165
 internal/gen/marks.go	68	60
 internal/gen/modfile.go	21	20
-internal/gen/nested.go	99	92
+internal/gen/nested.go	100	93
 internal/gen/output.go	80	77
 internal/gen/outrules.go	39	39
 internal/gen/plan.go	91	90
-internal/gen/pool.go	37	36
+internal/gen/pool.go	37	35
 internal/gen/print.go	21	20
 internal/gen/program.go	76	71
 internal/gen/reference.go	21	21
 internal/gen/render.go	95	95
-internal/gen/repo.go	107	99
+internal/gen/repo.go	108	100
 internal/gen/roots.go	29	29
 internal/gen/rust.go	18	18
 internal/gen/rustconfig.go	142	133
@@ -77,8 +77,8 @@ internal/gen/values.go	116	107
 internal/gen/var.go	15	15
 internal/gen/warm.go	29	28
 internal/gen/write.go	16	13
-internal/gocmd/gocmd.go	41	41
-internal/gocmd/session.go	71	64
+internal/gocmd/gocmd.go	42	42
+internal/gocmd/session.go	77	70
 internal/godoc/godoc.go	128	127
 internal/gomod/contain.go	59	54
 internal/gomod/gomod.go	114	102
@@ -89,7 +89,7 @@ internal/links/definition.go	48	44
 internal/links/fold.go	5	5
 internal/links/html.go	23	20
 internal/links/links.go	140	132
-internal/load/load.go	138	128
+internal/load/load.go	141	131
 internal/load/root.go	26	23
 internal/markdown/markdown.go	21	21
 internal/marker/args.go	39	39
