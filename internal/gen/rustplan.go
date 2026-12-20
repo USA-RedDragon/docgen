@@ -37,7 +37,7 @@ type rustSet struct {
 // directory in the cache directory of g, which later runs reuse; a workspace at
 // a new path in each run, such as the copy of a nested run, keeps nothing.
 func (g *Generator) newRustSet(h *rustsrc.Helper, keep bool) *rustSet {
-	runner := &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire, Cargo: g.cargoPath}
+	runner := &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire, Cargo: g.cargoPath, Environ: g.session.Environ}
 	if keep {
 		runner.Workspace = g.mod.Dir
 		if dir := g.cargoDir(); dir != "" {
