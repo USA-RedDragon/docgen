@@ -437,13 +437,12 @@ func TestDocgenDepthLimitsCycles(t *testing.T) {
 	}
 }
 
-// TestDocgenDepthVariable sets a variable, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestDocgenDepthVariable(t *testing.T) {
+	t.Parallel()
 	root := outerRepo(t, nestedMarker("root=testdata/sample page=docs/a.md"), map[string]string{"go.mod": sampleMod, "docs/a.md": sampleGoMod})
-	t.Setenv("DOCGEN_DEPTH", "0")
-	if rc, log := docgen(t, root, "update"); rc != 1 || !strings.Contains(log, "above the depth limit 0") {
+	opts := testOptions(t)
+	opts.getenv = lookupOf("DOCGEN_DEPTH=0")
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 1 || !strings.Contains(log, "above the depth limit 0") {
 		t.Errorf("rc %d, log:\n%s", rc, log)
 	}
 }
@@ -519,16 +518,15 @@ func TestDocgenSampleDocsStayInTheCopy(t *testing.T) {
 	}
 }
 
-// TestDocgenVariablesStayOutside sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestDocgenVariablesStayOutside(t *testing.T) {
+	t.Parallel()
 	root := outerRepo(t, nestedMarker("root=testdata/sample page=docs/a.md"), map[string]string{"go.mod": sampleMod, "docs/a.md": sampleGoMod})
 	if err := os.Rename(filepath.Join(root, "docs"), filepath.Join(root, "pages")); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DOCGEN_DOCS", "pages")
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.getenv = lookupOf("DOCGEN_DOCS=pages")
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	if got, err := os.ReadFile(filepath.Join(root, "pages/p.md")); err != nil || !strings.Contains(string(got), sampleFilled) {
@@ -610,13 +608,12 @@ func main() {
 	}
 }
 
-// TestDocgenCacheInsideRoot sets a variable, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestDocgenCacheInsideRoot(t *testing.T) {
+	t.Parallel()
 	root := outerRepo(t, nestedMarker("root=testdata/sample page=docs/a.md"), map[string]string{"go.mod": sampleMod, "docs/a.md": sampleGoMod})
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(root, "testdata/sample/cache"))
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.goCacheDir = filepath.Join(root, "testdata/sample/cache")
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	if es, err := os.ReadDir(filepath.Join(root, "testdata/sample/cache/docgen")); err != nil && !errors.Is(err, os.ErrNotExist) || len(es) != 0 {

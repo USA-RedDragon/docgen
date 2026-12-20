@@ -38,6 +38,36 @@ func docgenWith(t *testing.T, opts runOptions, dir string, args ...string) (int,
 	return rc, string(b)
 }
 
+// withEnv returns the environment of the process with each KEY=value of set
+// added and the earlier entries of its keys removed.
+func withEnv(set ...string) []string {
+	drop := map[string]bool{}
+	for _, e := range set {
+		k, _, _ := strings.Cut(e, "=")
+		drop[k] = true
+	}
+	var env []string
+	for _, e := range os.Environ() {
+		if k, _, _ := strings.Cut(e, "="); !drop[k] {
+			env = append(env, e)
+		}
+	}
+	return append(env, set...)
+}
+
+// lookupOf returns a getenv function for runOptions that knows only the
+// KEY=value entries of set.
+func lookupOf(set ...string) func(string) (string, bool) {
+	return func(key string) (string, bool) {
+		for _, e := range set {
+			if v, ok := strings.CutPrefix(e, key+"="); ok {
+				return v, true
+			}
+		}
+		return "", false
+	}
+}
+
 func TestMainExitCodes(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

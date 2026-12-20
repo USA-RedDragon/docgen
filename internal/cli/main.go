@@ -46,6 +46,15 @@ type runOptions struct {
 	// rustsrc.BinEnv when it is not "". Tests set it, so that they do not
 	// change the environment.
 	rustHelper string
+	// getenv looks up the DOCGEN_ variables of the settings, and nil means
+	// os.LookupEnv. Tests set it, so that they do not change the environment.
+	getenv func(string) (string, bool)
+	// goEnviron is the gen.Options.GoEnviron of the run. Tests set it, so that
+	// they do not change the environment.
+	goEnviron []string
+	// goCacheDir is the gen.Options.GoCacheDir of the run. Tests set it, so that
+	// they do not change the environment.
+	goCacheDir string
 }
 
 // fileOptions returns the options of the config file of the repository at root.
@@ -56,10 +65,13 @@ func fileOptions(root string) *configulator.FileOptions {
 	}
 }
 
-func bind(fs *flag.FlagSet, root string) *configulator.Configulator[Config] {
+func bind(fs *flag.FlagSet, root string, getenv func(string) (string, bool)) *configulator.Configulator[Config] {
 	c := configulator.New(ConfigSchema()).
 		WithEnvironmentVariables(&configulator.EnvironmentVariableOptions{Prefix: "DOCGEN_", Separator: "_"}).
 		WithFile(fileOptions(root))
+	if getenv != nil {
+		c = c.WithEnviron(getenv)
+	}
 	cstd.Bind(c, fs, ConfigStdFlagHooks(), nil)
 	if f := fs.Lookup("config"); f != nil {
 		f.DefValue = configFile
@@ -125,7 +137,7 @@ func varsFile(c *configulator.Configulator[Config], dir, root string) string {
 func runTo(ctx context.Context, dir string, args []string, stdout, stderr io.Writer, opts runOptions) int {
 	root := findRoot(dir)
 	fs := flag.NewFlagSet("docgen", flag.ContinueOnError)
-	c := bind(fs, root)
+	c := bind(fs, root, opts.getenv)
 	diff := fs.Bool("diff", false, "with check, print a unified diff of each stale page and generated file")
 	fs.SetOutput(stderr)
 	fs.Usage = func() { usage(stderr, fs) }
@@ -177,6 +189,8 @@ func runTo(ctx context.Context, dir string, args []string, stdout, stderr io.Wri
 		RustHelperDir:  opts.rustHelperDir,
 		RustHelper:     cmp.Or(opts.rustHelper, rustHelper(dir)),
 		GoPath:         opts.goPath,
+		GoEnviron:      opts.goEnviron,
+		GoCacheDir:     opts.goCacheDir,
 		CargoPath:      opts.cargoPath,
 		Repos:          cfg.remoteRepos(),
 		Offline:        cfg.Offline,

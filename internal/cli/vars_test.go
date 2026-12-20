@@ -126,11 +126,12 @@ func TestVarKeys(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sets the environment
 func TestVarsHaveNoFlagOrVariable(t *testing.T) {
-	t.Setenv("DOCGEN_VARS", "version=v9")
+	t.Parallel()
 	root := varRepo(t, varConfig, varMarker)
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.getenv = lookupOf("DOCGEN_VARS=version=v9")
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	wantIn(t, readPage(t, root, "docs/p.md"), "`v1.2.3`")

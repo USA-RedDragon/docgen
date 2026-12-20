@@ -75,6 +75,12 @@ type Options struct {
 	// GoPath is the go command, and "" means go on PATH. The load of Go
 	// packages needs the go command on PATH and fails when GoPath is not found.
 	GoPath string
+	// GoEnviron is the environment of the go commands, and nil means the
+	// environment of the process.
+	GoEnviron []string
+	// GoCacheDir holds the docgen directory of the temporary directory of the
+	// go commands, and "" means the user cache.
+	GoCacheDir string
 	// CargoPath is the cargo command, and "" means cargo on PATH.
 	CargoPath string
 	// Jobs limits the work that runs at the same time, and 0 means the number
@@ -168,7 +174,7 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 	}
 	g := &Generator{
 		mod:      mod,
-		session:  &gocmd.Session{Go: opts.GoPath, Jobs: opts.Jobs, Tags: opts.Tags},
+		session:  &gocmd.Session{Go: opts.GoPath, Jobs: opts.Jobs, Tags: opts.Tags, Environ: opts.GoEnviron, CacheDir: opts.GoCacheDir},
 		log:      &lockedWriter{w: log},
 		pages:    opts.Pages,
 		wantDiff: opts.Diff,

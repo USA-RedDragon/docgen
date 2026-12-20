@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,20 @@ func execPage(command string) string {
 	return "<!-- docgen:output exec=\"" + command + "\" exit=1 -->\n<!-- /docgen:output -->\n"
 }
 
+// goEnviron returns the environment of the process for go commands that use
+// the module cache at cache, the proxy at proxy and the GOFLAGS value flags.
+func goEnviron(cache, proxy, flags string) []string {
+	drop := []string{"GOPROXY", "GOMODCACHE", "GOSUMDB", "GOFLAGS", "GOWORK"}
+	var env []string
+	for _, e := range os.Environ() {
+		k, _, _ := strings.Cut(e, "=")
+		if !slices.Contains(drop, k) {
+			env = append(env, e)
+		}
+	}
+	return append(env, "GOPROXY="+proxy, "GOMODCACHE="+cache, "GOSUMDB=off", "GOFLAGS="+flags, "GOWORK=")
+}
+
 func runExec(t *testing.T, files map[string]string, opts Options) string {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -107,13 +122,10 @@ func depTree(command string) map[string]string {
 }
 
 func TestExecWarmsGoModules(t *testing.T) {
+	t.Parallel()
 	cache := coldCache(t)
-	t.Setenv("GOPROXY", fileProxy(t))
-	t.Setenv("GOMODCACHE", cache)
-	t.Setenv("GOSUMDB", "off")
-	t.Setenv("GOFLAGS", "-mod=mod")
-	t.Setenv("GOWORK", "")
-	got := runExec(t, depTree("go run ."), Options{})
+	environ := goEnviron(cache, fileProxy(t), "-mod=mod")
+	got := runExec(t, depTree("go run ."), Options{GoEnviron: environ})
 	if strings.Contains(got, "go: downloading") {
 		t.Errorf("a cold cache showed a download line:\n%s", got)
 	}
@@ -126,46 +138,37 @@ func TestExecWarmsGoModules(t *testing.T) {
 }
 
 func TestExecOfflineSkipsWarmUp(t *testing.T) {
+	t.Parallel()
 	cache := coldCache(t)
-	t.Setenv("GOPROXY", fileProxy(t))
-	t.Setenv("GOMODCACHE", cache)
-	t.Setenv("GOSUMDB", "off")
-	t.Setenv("GOFLAGS", "-mod=mod")
-	t.Setenv("GOWORK", "")
-	got := runExec(t, depTree("go run ."), Options{Offline: true})
+	environ := goEnviron(cache, fileProxy(t), "-mod=mod")
+	got := runExec(t, depTree("go run ."), Options{GoEnviron: environ, Offline: true})
 	if !strings.Contains(got, "go: downloading "+depModule+" v1.0.0") {
 		t.Errorf("offline warmed the cache:\n%s", got)
 	}
 }
 
 func TestExecWarmsWorkspace(t *testing.T) {
+	t.Parallel()
 	cache := coldCache(t)
-	t.Setenv("GOPROXY", fileProxy(t))
-	t.Setenv("GOMODCACHE", cache)
-	t.Setenv("GOSUMDB", "off")
-	t.Setenv("GOFLAGS", "")
-	t.Setenv("GOWORK", "")
+	environ := goEnviron(cache, fileProxy(t), "")
 	files := depTree("cd tool && go run .")
 	files["go.mod"] = goModText
 	files["go.work"] = "go 1.24.0\n\nuse (\n\t.\n\t./tool\n)\n"
 	files["tool/go.mod"] = "module example.com/tool\n\ngo 1.24.0\n\nrequire " + depModule + " v1.0.0\n"
 	files["tool/main.go"] = depMain
 	delete(files, "main.go")
-	got := runExec(t, files, Options{})
+	got := runExec(t, files, Options{GoEnviron: environ})
 	if strings.Contains(got, "go: downloading") || !strings.Contains(got, "\ndep\n") {
 		t.Errorf("workspace:\n%s", got)
 	}
 }
 
 func TestExecWarmUpFailureIsWarning(t *testing.T) {
+	t.Parallel()
 	cache := coldCache(t)
-	t.Setenv("GOPROXY", "file://"+filepath.ToSlash(t.TempDir()))
-	t.Setenv("GOMODCACHE", cache)
-	t.Setenv("GOSUMDB", "off")
-	t.Setenv("GOFLAGS", "-mod=mod")
-	t.Setenv("GOWORK", "")
+	environ := goEnviron(cache, "file://"+filepath.ToSlash(t.TempDir()), "-mod=mod")
 	files := depTree("echo ok >&2; exit 1")
-	got := runExec(t, files, Options{})
+	got := runExec(t, files, Options{GoEnviron: environ})
 	if !strings.Contains(got, "ok") {
 		t.Errorf("the command did not run:\n%s", got)
 	}

@@ -125,11 +125,12 @@ func TestTagsInTheConfigFile(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sets the environment
 func TestTagsInTheEnvironment(t *testing.T) {
-	t.Setenv("DOCGEN_TAGS", "special")
+	t.Parallel()
 	root := taggedRepo(t)
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.getenv = lookupOf("DOCGEN_TAGS=special")
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 }

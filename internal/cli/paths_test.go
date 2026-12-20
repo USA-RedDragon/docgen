@@ -473,14 +473,14 @@ func TestGoCommandLimit(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Setenv
 func TestJobsZeroLeavesParallelismToGo(t *testing.T) {
+	t.Parallel()
 	root := pageRepo(t, map[string]string{
 		"p/main.go": "package main\n\nfunc main() { println() }\n",
 		"docs/p.md": "<!-- docgen:output cmd=p empty=true --><!-- /docgen:output -->\n",
 	})
 	shim, opts := goShim(t)
-	t.Setenv("GOFLAGS", "-p=2")
+	opts.goEnviron = withEnv("GOFLAGS=-p=2")
 	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
@@ -580,16 +580,17 @@ func TestBadTags(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Setenv
 func TestTagsOfGoflagsAndConfig(t *testing.T) {
+	t.Parallel()
 	root := pageRepo(t, map[string]string{
 		"p/a.go":    "//go:build one\n\npackage p\n\nconst A = 1\n",
 		"p/b.go":    "//go:build two\n\npackage p\n\nconst B = 2\n",
 		"p/c.go":    "package p\n",
 		"docs/p.md": "<!-- docgen:const pkg=p name=A --><!-- /docgen:const --> <!-- docgen:const pkg=p name=B --><!-- /docgen:const -->\n",
 	})
-	t.Setenv("GOFLAGS", "-tags=one")
-	if rc, log := docgen(t, root, "update", "-tags", "two"); rc != 0 {
+	opts := testOptions(t)
+	opts.goEnviron = withEnv("GOFLAGS=-tags=one")
+	if rc, log := docgenWith(t, opts, root, "update", "-tags", "two"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	wantIn(t, readPage(t, root, "docs/p.md"), "`1`", "`2`")

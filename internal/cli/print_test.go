@@ -276,13 +276,12 @@ func TestPrintHasNoFlag(t *testing.T) {
 	}
 }
 
-// TestPrintVariable sets a variable, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestPrintVariable(t *testing.T) {
+	t.Parallel()
 	root := pageRepo(t, map[string]string{"p/p.go": printSource, "docs/p.md": constPage("name=Main"), ".docgen.yaml": "print: go\n"})
-	t.Setenv("DOCGEN_PRINT", "raw")
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.getenv = lookupOf("DOCGEN_PRINT=raw")
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	wantIn(t, readPage(t, root, "docs/p.md"), "-->`4001`<!--")

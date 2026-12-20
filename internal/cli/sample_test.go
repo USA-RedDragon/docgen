@@ -72,25 +72,27 @@ func TestSampleConfigOfReadSettings(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sets the environment
 func TestSampleWithGoworkOutside(t *testing.T) {
+	t.Parallel()
 	work := filepath.Join(t.TempDir(), "go.work")
 	writeTree(t, filepath.Dir(work), map[string]string{"go.work": "go 1.24.0\n"})
-	t.Setenv("GOWORK", work)
 	root := outerRepo(t, nestedMarker("root=testdata/sample page=docs/a.md"), sampleCode())
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.goEnviron = withEnv("GOWORK=" + work)
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	wantIn(t, readPage(t, root, "docs/p.md"), "`7`")
 }
 
-//nolint:paralleltest // sets the environment
 func TestSampleWithGoworkInside(t *testing.T) {
+	t.Parallel()
 	files := sampleCode()
 	files["go.work"] = "go 1.24.0\n\nuse .\n"
 	root := outerRepo(t, nestedMarker("root=testdata/sample page=docs/a.md"), files)
-	t.Setenv("GOWORK", filepath.Join(root, "testdata/sample/go.work"))
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	opts := testOptions(t)
+	opts.goEnviron = withEnv("GOWORK=" + filepath.Join(root, "testdata/sample/go.work"))
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	wantIn(t, readPage(t, root, "docs/p.md"), "`7`")
