@@ -155,6 +155,7 @@ func TestSessionSavedGoflags(t *testing.T) {
 		"no settings":   {&Session{}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			savedFlags(t, c.s, "-mod=mod -tags=a")
 			defer c.s.Close()
 			env, err := c.s.Env(t.Context())
