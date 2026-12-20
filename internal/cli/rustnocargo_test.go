@@ -21,6 +21,7 @@ func helperOnlyGuides() []string {
 		"guide-crates.md",
 		"guide-crates-filter.md",
 		"guide-crates-columns.md",
+		"guide-crates-hide.md",
 		"guide-doc.md",
 		"guide-doc-crate.md",
 		"guide-doc-field.md",

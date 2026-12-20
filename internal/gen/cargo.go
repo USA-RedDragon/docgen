@@ -211,6 +211,7 @@ type cratesHandler struct {
 	kind    string
 	deps    string
 	match   string
+	hidden  [numCrateColumns]bool
 	columns []metaKey
 }
 
@@ -229,7 +230,7 @@ func (h *cratesHandler) Bind(a *marker.Args) {
 	h.kind, _ = a.Optional("kind")
 	h.deps, _ = a.Optional("deps")
 	h.match, _ = a.Optional("match")
-	a.NonEmpty("kind", "deps", "match", argColumns)
+	a.NonEmpty("kind", "deps", "match", argColumns, argHide)
 	if h.kind != "" && !slices.Contains(crateKinds(), h.kind) {
 		a.Fail("kind= is not " + strings.Join(crateKinds(), ", "))
 	}
@@ -241,6 +242,12 @@ func (h *cratesHandler) Bind(a *marker.Args) {
 	}
 	if _, err := path.Match(h.match, ""); err != nil {
 		a.Fail("match= is not a glob: " + err.Error())
+	}
+	if list, ok := a.Optional(argHide); ok && list != "" {
+		var err error
+		if h.hidden, err = parseHide(list); err != nil {
+			a.Fail(err.Error())
+		}
 	}
 	if list, ok := a.Optional(argColumns); ok && list != "" {
 		var err error
@@ -259,12 +266,15 @@ func (h *cratesHandler) fill(ctx context.Context, j job) (string, []outFile, err
 	if err != nil {
 		return "", nil, err
 	}
+	cols := shown(h.hidden)
 	var b strings.Builder
-	b.WriteString("| Crate | Path | Kind | Version | Depends on | Description |")
-	for _, k := range h.columns {
-		b.WriteString(" " + markdown.Cell(k.header()) + " |")
+	for _, c := range cols {
+		b.WriteString("| " + c.header() + " ")
 	}
-	b.WriteString("\n|---|---|---|---|---|---|" + strings.Repeat("---|", len(h.columns)) + "\n")
+	for _, k := range h.columns {
+		b.WriteString("| " + markdown.Cell(k.header()) + " ")
+	}
+	b.WriteString("|\n" + strings.Repeat("|---", len(cols)+len(h.columns)) + "|\n")
 	rows := 0
 	for _, p := range ws.Packages {
 		kinds := packageKinds(p)
@@ -280,15 +290,32 @@ func (h *cratesHandler) fill(ctx context.Context, j job) (string, []outFile, err
 		if err != nil || !filepath.IsLocal(rel) && rel != "." {
 			return "", nil, fmt.Errorf("crate %s is outside the repository", p.Name)
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |", markdown.CodeSpan(p.Name), markdown.CodeSpan(filepath.ToSlash(rel)), strings.Join(kinds, ", "), markdown.Cell(p.Version), h.dependencies(p), markdown.Cell(crateDescription(p)))
+		for _, c := range cols {
+			var cell string
+			switch c {
+			default:
+				cell = markdown.CodeSpan(p.Name)
+			case colPath:
+				cell = markdown.CodeSpan(filepath.ToSlash(rel))
+			case colKind:
+				cell = strings.Join(kinds, ", ")
+			case colVersion:
+				cell = markdown.Cell(p.Version)
+			case colDepends:
+				cell = h.dependencies(p)
+			case colDescription:
+				cell = markdown.Cell(crateDescription(p))
+			}
+			b.WriteString("| " + cell + " ")
+		}
 		for _, k := range h.columns {
 			cell, err := k.cell(p)
 			if err != nil {
 				return "", nil, err
 			}
-			b.WriteString(" " + cell + " |")
+			b.WriteString("| " + cell + " ")
 		}
-		b.WriteString("\n")
+		b.WriteString("|\n")
 		rows++
 	}
 	if rows == 0 {
