@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/load"
 	"github.com/USA-RedDragon/docgen/internal/types"
 )
@@ -256,7 +255,7 @@ func (rc *Recorder) runRecorded(ctx context.Context, ip, ovPath string, runRe []
 	}
 	args = append(args, ip)
 	fmt.Fprintf(rc.log, "docgen: recording the states of %s\n", rc.mod.ShortPath(ip))
-	ctx, cancel := context.WithTimeout(ctx, gocmd.RecordTimeout)
+	ctx, cancel := rc.session.WithRecordLimit(ctx)
 	defer cancel()
 	env, err := rc.session.Env(ctx, "DOCGEN_STATES_OUT="+rec)
 	if err != nil {

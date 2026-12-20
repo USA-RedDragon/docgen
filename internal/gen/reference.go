@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-
-	"github.com/USA-RedDragon/docgen/internal/gocmd"
 )
 
 const configulatorCmd = "github.com/USA-RedDragon/configulator/v2/cmd/configulator"
@@ -14,7 +12,7 @@ const configulatorCmd = "github.com/USA-RedDragon/configulator/v2/cmd/configulat
 // referenceTable runs the generator with args in the package ip and returns the
 // table of the type typ.
 func (g *Generator) referenceTable(ctx context.Context, ip, typ string, args []string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, gocmd.ToolTimeout)
+	ctx, cancel := g.session.WithToolLimit(ctx)
 	defer cancel()
 	short := g.mod.ShortPath(ip)
 	name := short + "." + typ

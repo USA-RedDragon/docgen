@@ -12,7 +12,6 @@ import (
 
 	"github.com/USA-RedDragon/docgen/internal/cargo"
 	"github.com/USA-RedDragon/docgen/internal/excerpt"
-	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/markdown"
 	"github.com/USA-RedDragon/docgen/internal/marker"
 	"github.com/USA-RedDragon/docgen/internal/rustsrc"
@@ -409,7 +408,7 @@ func (g *Generator) rustUsageOf(ctx context.Context, pkg, bin string, args []str
 		return "", err
 	}
 	defer release()
-	ctx, cancel := context.WithTimeout(ctx, gocmd.ToolTimeout)
+	ctx, cancel := g.session.WithToolLimit(ctx)
 	defer cancel()
 	usage, err := g.runHelp(ctx, ws.Root, exe, bin, args, empty)
 	if err != nil {

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/USA-RedDragon/docgen/internal/cargo"
-	"github.com/USA-RedDragon/docgen/internal/gocmd"
 )
 
 // warmCaches downloads the Go modules and the Cargo crates of the repository
@@ -28,7 +27,7 @@ func (g *Generator) warmCaches(ctx context.Context) {
 				return "", err
 			}
 			defer release()
-			ctx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
+			ctx, cancel := g.session.WithLimit(ctx)
 			defer cancel()
 			_, errOut, err := g.session.Run(ctx, g.mod.Dir, "mod", "download")
 			return errOut, err

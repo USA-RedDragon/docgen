@@ -12,17 +12,21 @@ import (
 	"github.com/USA-RedDragon/docgen/internal/proc"
 )
 
-// The limits of one go command or built program.
-const (
-	// ToolTimeout limits a build or a run of a tool.
-	ToolTimeout = 5 * time.Minute
-	// ExampleTimeout limits a run of an example or of the Examples of a package.
-	ExampleTimeout = 10 * time.Minute
-	// RecordTimeout limits a run of the tests of a package with the state hook.
-	RecordTimeout = 20 * time.Minute
-	// WaitDelay limits the wait for a process after its context ends.
-	WaitDelay = proc.WaitDelay
-)
+// DefaultTimeout is the timeout setting when none is set: the limit of a run of
+// an example, of a program, of the tests of a package and of a cargo command.
+const DefaultTimeout = 10 * time.Minute
+
+// WaitDelay limits the wait for a process after its context ends.
+const WaitDelay = proc.WaitDelay
+
+// ToolLimit returns the limit of a build or a run of a tool, for the timeout
+// setting timeout: half of it, 5 minutes by default. 0 stays 0, no limit.
+func ToolLimit(timeout time.Duration) time.Duration { return timeout / 2 }
+
+// RecordLimit returns the limit of a run of the tests of a package with the
+// state hook, for the timeout setting timeout: twice it, 20 minutes by default.
+// 0 stays 0, no limit.
+func RecordLimit(timeout time.Duration) time.Duration { return timeout * 2 }
 
 // lookup returns the last value of key in env, which holds KEY=value entries,
 // as exec.Cmd.Env does.

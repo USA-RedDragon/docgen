@@ -259,3 +259,34 @@ func TestOneSlot(t *testing.T) {
 	wg.Wait()
 	_ = overlaps(t, log)
 }
+
+func TestRunTimeoutStopsACommand(t *testing.T) {
+	t.Parallel()
+	r := fakeCargo(t, filepath.Join(t.TempDir(), "log"))
+	r.Timeout = 50 * time.Millisecond
+	_, _, err := r.Run(t.Context(), t.TempDir(), "test")
+	want := "stopped after the 50ms timeout; raise timeout in .docgen.yaml or with -timeout (0 for no limit)"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err %v, want %q", err, want)
+	}
+	_, err = r.ExecCombined(t.Context(), t.TempDir(), r.Cargo, "test")
+	if err == nil || err.Error() != want {
+		t.Fatalf("ExecCombined err %v, want %q", err, want)
+	}
+}
+
+func TestRunWithoutTimeoutCompletes(t *testing.T) {
+	t.Parallel()
+	for _, timeout := range []time.Duration{0, time.Minute} {
+		log := filepath.Join(t.TempDir(), "log")
+		r := fakeCargo(t, log)
+		r.Timeout = timeout
+		if _, _, err := r.Run(t.Context(), t.TempDir(), "test"); err != nil {
+			t.Errorf("timeout %v: %v", timeout, err)
+		}
+		b, _ := os.ReadFile(log)
+		if string(b) != "start test\nend test\n" {
+			t.Errorf("timeout %v: log %q", timeout, b)
+		}
+	}
+}

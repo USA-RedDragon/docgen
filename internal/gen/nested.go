@@ -179,6 +179,7 @@ func (g *Generator) nestedGenerator(ctx context.Context, r *nestedRun, work, ses
 	log := &bytes.Buffer{}
 	inner, err := New(work, filepath.Join(work, filepath.FromSlash(r.module)), log, Options{
 		Jobs:     g.session.Jobs,
+		Timeout:  g.session.Timeout,
 		Tags:     g.session.Tags,
 		Pages:    pages,
 		Settings: g.settings,

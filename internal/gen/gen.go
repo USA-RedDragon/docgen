@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/USA-RedDragon/docgen/internal/cargo"
 	"github.com/USA-RedDragon/docgen/internal/gocmd"
@@ -86,6 +87,12 @@ type Options struct {
 	// Jobs limits the work that runs at the same time, and 0 means the number
 	// of CPUs. A value other than 0 is also the -p of the go commands.
 	Jobs int
+	// Timeout limits each command that docgen runs: an example, a program, the
+	// tests of a package, a cargo command and a download of the warm-up. A go
+	// command that reads or builds a tool gets half of it, and the recording
+	// of states with go test twice. 0 sets no limit; the timeout setting
+	// defaults to gocmd.DefaultTimeout.
+	Timeout time.Duration
 	// Tags holds the build tags of the go commands.
 	Tags []string
 	// Pages holds pages to fill in addition to the docs directory, as paths
@@ -174,7 +181,7 @@ func New(root, modDir string, log io.Writer, opts Options) (*Generator, error) {
 	}
 	g := &Generator{
 		mod:      mod,
-		session:  &gocmd.Session{Go: opts.GoPath, Jobs: opts.Jobs, Tags: opts.Tags, Environ: opts.GoEnviron, CacheDir: opts.GoCacheDir},
+		session:  &gocmd.Session{Go: opts.GoPath, Jobs: opts.Jobs, Tags: opts.Tags, Timeout: opts.Timeout, Environ: opts.GoEnviron, CacheDir: opts.GoCacheDir},
 		log:      &lockedWriter{w: log},
 		pages:    opts.Pages,
 		wantDiff: opts.Diff,

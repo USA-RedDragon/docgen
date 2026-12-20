@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/USA-RedDragon/docgen/internal/proc"
 )
 
 // A Session holds the temporary directory of one docgen run, in the user cache.
@@ -24,6 +27,10 @@ type Session struct {
 	Go   string
 	Jobs int
 	Tags []string
+	// Timeout is the timeout setting: the limit of a run of an example, of a
+	// program and of the tests of a package. The limits of a tool and of a
+	// recording are ToolLimit and RecordLimit of it. 0 sets no limit.
+	Timeout time.Duration
 	// Environ is the environment of the go commands, and nil means os.Environ().
 	Environ []string
 	// CacheDir holds the docgen directory of the session, and "" means the
@@ -41,7 +48,25 @@ type Session struct {
 // Nested returns a session with the settings of s. Its temporary directory is
 // in the one of s, and it reads the saved GOFLAGS of s.
 func (s *Session) Nested() *Session {
-	return &Session{Go: s.Go, Jobs: s.Jobs, Tags: s.Tags, Environ: s.Environ, CacheDir: s.CacheDir, parent: s}
+	return &Session{Go: s.Go, Jobs: s.Jobs, Tags: s.Tags, Timeout: s.Timeout, Environ: s.Environ, CacheDir: s.CacheDir, parent: s}
+}
+
+// WithLimit returns ctx with the limit of the timeout setting, for a run of an
+// example, of a program or of the tests of a package.
+func (s *Session) WithLimit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return proc.WithLimit(ctx, s.Timeout)
+}
+
+// WithToolLimit is WithLimit with the limit of ToolLimit, for a build or a run
+// of a tool.
+func (s *Session) WithToolLimit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return proc.WithLimit(ctx, ToolLimit(s.Timeout))
+}
+
+// WithRecordLimit is WithLimit with the limit of RecordLimit, for a run of the
+// tests of a package with the state hook.
+func (s *Session) WithRecordLimit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return proc.WithLimit(ctx, RecordLimit(s.Timeout))
 }
 
 // SetWorkspace sets the GOWORK value of the go commands of the session.
@@ -126,7 +151,7 @@ func (s *Session) savedGoflags(ctx context.Context) (string, error) {
 			s.savedErr = err
 			return
 		}
-		ctx, cancel := context.WithTimeout(ctx, ToolTimeout)
+		ctx, cancel := s.WithToolLimit(ctx)
 		defer cancel()
 		out, errOut, err := s.RunEnv(ctx, dir, s.environment(), "env", "GOFLAGS")
 		if err != nil {

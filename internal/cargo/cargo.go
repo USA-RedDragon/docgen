@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/proc"
@@ -49,6 +50,9 @@ type Runner struct {
 	Log io.Writer
 	// Jobs is the CARGO_BUILD_JOBS value of each command. 0 leaves it to cargo.
 	Jobs int
+	// Timeout limits each command of Run, RunAlone, Exec and ExecCombined, as the
+	// timeout setting does. 0 sets no limit.
+	Timeout time.Duration
 	// Acquire, when it is not nil, is called before each command of Run and
 	// Exec to take one slot of the limit on concurrent commands. It returns
 	// the function that releases the slot, or an error when ctx ends first.
@@ -239,10 +243,10 @@ func (r *Runner) RunAlone(ctx context.Context, dir string, args ...string) (stri
 
 // Exec runs the program name with args in dir, with the environment of Env, as
 // Run runs cargo: in one slot of Acquire and with the limit
-// gocmd.ExampleTimeout. Use it for a program that is not cargo, such as one
-// that a cargo build made; it does not wait for a command of RunAlone. A cold
-// build of a crate with many dependencies takes longer than gocmd.ToolTimeout,
-// so the limit of each command is that of a run of a Go example.
+// Timeout. Use it for a program that is not cargo, such as one that a cargo
+// build made; it does not wait for a command of RunAlone. A cold build of a
+// crate with many dependencies takes longer than a Go build, so the limit of
+// each command is that of a run of a Go example.
 func (r *Runner) Exec(ctx context.Context, dir, name string, args ...string) (string, string, error) {
 	return r.exec(ctx, nil, dir, name, args...)
 }
@@ -298,7 +302,7 @@ func (r *Runner) do(ctx context.Context, lock locker, run func(ctx context.Conte
 			return "", "", err
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
+	ctx, cancel := proc.WithLimit(ctx, r.Timeout)
 	defer cancel()
 	return run(ctx, env)
 }

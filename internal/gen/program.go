@@ -43,7 +43,7 @@ type programResult struct {
 // runProgram runs the Go program or the shell command of r.
 func (g *Generator) runProgram(ctx context.Context, r programRun) programResult {
 	fmt.Fprintf(g.log, "docgen: running %s\n", r)
-	runCtx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
+	runCtx, cancel := g.session.WithLimit(ctx)
 	defer cancel()
 	if r.cmd != "" {
 		return g.runGo(runCtx, r.cmd, r.merge, r.exit)
@@ -148,7 +148,7 @@ func (g *Generator) runTest(ctx context.Context, ip string, tests map[string]boo
 		names = append(names, regexp.QuoteMeta("Example"+n))
 	}
 	fmt.Fprintf(g.log, "docgen: running %d examples of %s\n", len(names), g.mod.ShortPath(ip))
-	runCtx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
+	runCtx, cancel := g.session.WithLimit(ctx)
 	defer cancel()
 	out, errOut, err := g.session.Run(runCtx, g.mod.Dir, "test", "-count=1", "-run", "^("+strings.Join(names, "|")+")$", ip)
 	if err != nil {

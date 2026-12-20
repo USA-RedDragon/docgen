@@ -41,7 +41,7 @@ func (g *Generator) usageOf(ctx context.Context, cmdDir string, args []string, e
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, gocmd.ToolTimeout)
+	ctx, cancel := g.session.WithToolLimit(ctx)
 	defer cancel()
 	work, err := g.session.WorkDir("usage-")
 	if err != nil {

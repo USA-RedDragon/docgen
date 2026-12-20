@@ -28,6 +28,7 @@ type copyFile struct {
 	Offline any `yaml:"offline"`
 	Module  any `yaml:"module"`
 	Jobs    any `yaml:"jobs"`
+	Timeout any `yaml:"timeout"`
 	Tags    any `yaml:"tags"`
 	Depth   any `yaml:"depth"`
 

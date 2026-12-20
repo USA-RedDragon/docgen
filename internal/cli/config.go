@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/USA-RedDragon/docgen/internal/cargo"
@@ -28,6 +29,7 @@ type Config struct {
 	Docs    string            `name:"docs" flag:"-" default:"." description:"directory to scan for Markdown pages, relative to the repository root"`
 	Module  string            `name:"module" default:"." description:"directory of the Go module, relative to the repository root"`
 	Jobs    int               `name:"jobs" default:"0" description:"-p of each go command; 0 leaves it to go"`
+	Timeout time.Duration     `name:"timeout" default:"10m" description:"limit of each command that docgen runs, as a Go duration such as 90s or 1h30m; 0 sets no limit"`
 	Tags    string            `name:"tags" description:"comma-separated build tags of each go command and package load"`
 	Depth   int               `name:"depth" flag:"-" default:"1" description:"levels of nested docgen:docgen markers; 0 allows none"`
 	Print   string            `name:"print" flag:"-" default:"go" description:"how a marker with no print= prints a value: go, raw, config, display or debug; raw runs no code"`
@@ -97,6 +99,9 @@ func (c Config) Validate() error {
 	}
 	if c.Jobs > maxJobs {
 		return fmt.Errorf("jobs is %d; it must be at most %d", c.Jobs, maxJobs)
+	}
+	if c.Timeout < 0 {
+		return fmt.Errorf("timeout is %s; it must be 0 or more", c.Timeout)
 	}
 	if c.Depth < 0 {
 		return fmt.Errorf("depth is %d; it must be 0 or more", c.Depth)

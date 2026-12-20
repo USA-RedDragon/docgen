@@ -177,6 +177,7 @@ func runTo(ctx context.Context, dir string, args []string, stdout, stderr io.Wri
 	}
 	g, err := gen.New(root, abs(root, cfg.Module), stderr, gen.Options{
 		Jobs:           cfg.Jobs,
+		Timeout:        cfg.Timeout,
 		Tags:           cfg.buildTags(),
 		Features:       cfg.cargoFeatures(),
 		Diff:           *diff,

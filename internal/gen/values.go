@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/USA-RedDragon/docgen/internal/gocmd"
 	"github.com/USA-RedDragon/docgen/internal/goprint"
 	"github.com/USA-RedDragon/docgen/internal/load"
 	"github.com/USA-RedDragon/docgen/internal/types"
@@ -232,7 +231,7 @@ func (g *Generator) runValues(ctx context.Context, pv *packageValues) (map[value
 	}
 	short := g.mod.ShortPath(pv.pi.Path)
 	fmt.Fprintf(g.log, "docgen: printing %d values of %s\n", len(refs), short)
-	ctx, cancel := context.WithTimeout(ctx, gocmd.ExampleTimeout)
+	ctx, cancel := g.session.WithLimit(ctx)
 	defer cancel()
 	stdout, stderr, err := g.session.Run(ctx, g.mod.Dir, "test", "-count=1", "-vet=off", "-overlay", overlay, "-run", "^"+valueTest+"$", pv.pi.Path)
 	if err != nil {

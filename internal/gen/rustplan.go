@@ -37,7 +37,7 @@ type rustSet struct {
 // directory in the cache directory of g, which later runs reuse; a workspace at
 // a new path in each run, such as the copy of a nested run, keeps nothing.
 func (g *Generator) newRustSet(h *rustsrc.Helper, keep bool) *rustSet {
-	runner := &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Acquire: g.slots.acquire, Cargo: g.cargoPath, Environ: g.session.Environ}
+	runner := &cargo.Runner{Session: g.session, Jobs: g.session.Jobs, Timeout: g.session.Timeout, Acquire: g.slots.acquire, Cargo: g.cargoPath, Environ: g.session.Environ}
 	if keep {
 		runner.Workspace = g.mod.Dir
 		if dir := g.cargoDir(); dir != "" {
@@ -412,7 +412,7 @@ func (g *Generator) rustValues(ctx context.Context, ws *cargo.Workspace, rp *rus
 // there, since two copies of one workspace cannot share one.
 func (g *Generator) workspaceCopy(ws *cargo.Workspace, name string) (string, *cargo.Runner, func(), error) {
 	ref := g.rust.runner
-	r := &cargo.Runner{Session: g.session, Jobs: ref.Jobs, Acquire: ref.Acquire, Cargo: ref.Cargo, Environ: ref.Environ}
+	r := &cargo.Runner{Session: g.session, Jobs: ref.Jobs, Timeout: ref.Timeout, Acquire: ref.Acquire, Cargo: ref.Cargo, Environ: ref.Environ}
 	if ref.Workspace != "" && ref.Check() == nil {
 		if dir, release, err := cargo.LockCopy(g.cargoCache, ws.Root, name); err == nil {
 			r.Workspace = dir

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/USA-RedDragon/configulator/v2"
 	cstd "github.com/USA-RedDragon/configulator/v2/flags/std"
@@ -32,6 +33,7 @@ type configShadow struct {
 	Docs              *string                `json:"docs"                toml:"docs"                yaml:"docs"`
 	Module            *string                `json:"module"              toml:"module"              yaml:"module"`
 	Jobs              *int                   `json:"jobs"                toml:"jobs"                yaml:"jobs"`
+	Timeout           *impl.Duration         `json:"timeout"             toml:"timeout"             yaml:"timeout"`
 	Tags              *string                `json:"tags"                toml:"tags"                yaml:"tags"`
 	Depth             *int                   `json:"depth"               toml:"depth"               yaml:"depth"`
 	Print             *string                `json:"print"               toml:"print"               yaml:"print"`
@@ -59,6 +61,8 @@ func configApplyDefaults(cfg *Config, _ string, set configulator.SetOrigin) erro
 	set("module", configulator.LayerDefault, "default tag")
 	cfg.Jobs = 0
 	set("jobs", configulator.LayerDefault, "default tag")
+	cfg.Timeout = time.Duration(int64(600000000000))
+	set("timeout", configulator.LayerDefault, "default tag")
 	cfg.Depth = 1
 	set("depth", configulator.LayerDefault, "default tag")
 	cfg.Print = "go"
@@ -89,6 +93,17 @@ func (s *configShadow) applyTo(cfg *Config, _ string, set configulator.SetOrigin
 	if s.Jobs != nil {
 		cfg.Jobs = *s.Jobs
 		set("jobs", configulator.LayerFile, file)
+	}
+	if s.Timeout != nil {
+		v, ok := s.Timeout.Value()
+		if !ok {
+			return &configulator.OpaqueSpellingError{
+				Hint: "\"30s\"",
+				Path: "timeout",
+			}
+		}
+		cfg.Timeout = v
+		set("timeout", configulator.LayerFile, file)
 	}
 	if s.Tags != nil {
 		cfg.Tags = *s.Tags
@@ -181,6 +196,19 @@ func configApplyEnv(cfg *Config, ec configulator.EnvContext, set configulator.Se
 		cfg.Jobs = int(p)
 		set("jobs", configulator.LayerEnv, n)
 	}
+	if n, v, ok := impl.LookupEnv(ec.Getenv, ec.Opts.Prefix, ec.Opts.Separator, "timeout"); ok {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return &configulator.ParseError{
+				Err:    err,
+				Path:   "timeout",
+				Source: n,
+				Value:  v,
+			}
+		}
+		cfg.Timeout = d
+		set("timeout", configulator.LayerEnv, n)
+	}
 	if n, v, ok := impl.LookupEnv(ec.Getenv, ec.Opts.Prefix, ec.Opts.Separator, "tags"); ok {
 		cfg.Tags = v
 		set("tags", configulator.LayerEnv, n)
@@ -260,6 +288,7 @@ func configRegisterStdFlags(fs *flag.FlagSet, _ *cstd.Options) error {
 	names := []string{
 		"module",
 		"jobs",
+		"timeout",
 		"tags",
 		"offline",
 		"features",
@@ -282,11 +311,12 @@ func configRegisterStdFlags(fs *flag.FlagSet, _ *cstd.Options) error {
 	}
 	fs.String(names[0], ".", "directory of the Go module, relative to the repository root")
 	fs.Int64(names[1], 0, "-p of each go command; 0 leaves it to go")
-	fs.String(names[2], "", "comma-separated build tags of each go command and package load")
-	fs.Bool(names[3], false, "read the repos from the cache alone, with no network")
-	fs.String(names[4], "", "comma-separated Cargo features of each cargo command, as feature or crate/feature")
-	fs.Bool(names[5], false, "enable every feature of each crate that a cargo command builds")
-	fs.Bool(names[6], false, "leave the default feature of each crate off in each cargo command")
+	fs.Duration(names[2], time.Duration(int64(600000000000)), "limit of each command that docgen runs, as a Go duration such as 90s or 1h30m; 0 sets no limit")
+	fs.String(names[3], "", "comma-separated build tags of each go command and package load")
+	fs.Bool(names[4], false, "read the repos from the cache alone, with no network")
+	fs.String(names[5], "", "comma-separated Cargo features of each cargo command, as feature or crate/feature")
+	fs.Bool(names[6], false, "enable every feature of each crate that a cargo command builds")
+	fs.Bool(names[7], false, "leave the default feature of each crate off in each cargo command")
 	return nil
 }
 
@@ -308,6 +338,11 @@ func configApplyStdFlags(cfg *Config, fs *flag.FlagSet, _ *cstd.Options, isSet m
 		pv := int(raw)
 		cfg.Jobs = pv
 		set("jobs", configulator.LayerCLI, "-"+fn)
+	}
+	if fn := "timeout"; isSet[fn] {
+		pv := impl.FlagValue[time.Duration](fs, fn)
+		cfg.Timeout = pv
+		set("timeout", configulator.LayerCLI, "-"+fn)
 	}
 	if fn := "tags"; isSet[fn] {
 		pv := impl.FlagValue[string](fs, fn)
@@ -399,6 +434,22 @@ func (s *configShadow) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 				s.Jobs = &num
 			default:
 				return configJSONError("jobs", v, fmt.Errorf("expected a number, got %v", v.Kind()))
+			}
+		case "timeout":
+			v, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			switch v.Kind() {
+			case jsontext.KindNull:
+			case jsontext.KindString:
+				var slot impl.Duration
+				if err := slot.UnmarshalText([]byte(v.String())); err != nil {
+					return configJSONError("timeout", v, err)
+				}
+				s.Timeout = &slot
+			default:
+				return configJSONError("timeout", v, fmt.Errorf("expected a text scalar (e.g. \"30s\"), got %v", v.Kind()))
 			}
 		case "tags":
 			v, err := dec.ReadToken()
@@ -725,6 +776,7 @@ func (c Config) PrintConfig() string {
 	fmt.Fprintf(&b, "docs = %v\n", c.Docs)
 	fmt.Fprintf(&b, "module = %v\n", c.Module)
 	fmt.Fprintf(&b, "jobs = %v\n", c.Jobs)
+	fmt.Fprintf(&b, "timeout = %v\n", c.Timeout)
 	fmt.Fprintf(&b, "tags = %v\n", c.Tags)
 	fmt.Fprintf(&b, "depth = %v\n", c.Depth)
 	fmt.Fprintf(&b, "print = %v\n", c.Print)

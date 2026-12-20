@@ -131,6 +131,7 @@ func (g *Generator) remoteRun(ctx context.Context, w *pool, r *repoRun) {
 	}
 	inner, err := New(r.co.Dir, filepath.Join(r.co.Dir, filepath.FromSlash(module)), g.log, Options{
 		Jobs:     g.session.Jobs,
+		Timeout:  g.session.Timeout,
 		Tags:     g.session.Tags,
 		Settings: g.settings,
 		Print:    g.printAs,
