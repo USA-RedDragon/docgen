@@ -21,7 +21,7 @@ upstream:
 ```yaml
 upstream-sha:
   url: upstream.bundle
-  ref: d100a43842d67306135572a1021d17dd2dc67ad4
+  ref: 61c09abcd7a8e02f67e6c0d5dce397fb32ee758c
   web: https://github.com/example/upstream
 ```
 <!-- /docgen:code -->
