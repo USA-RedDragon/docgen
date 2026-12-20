@@ -88,7 +88,7 @@ internal/links/blocks.go	160	154
 internal/links/definition.go	48	44
 internal/links/fold.go	5	5
 internal/links/html.go	23	20
-internal/links/links.go	140	132
+internal/links/links.go	146	138
 internal/load/load.go	141	131
 internal/load/root.go	26	23
 internal/markdown/markdown.go	21	21
