@@ -48,7 +48,7 @@ func TestRustLinks(t *testing.T) {
 		"Open a [`Store`]("+base+"store/struct.Store.html) and read a key with [`Store::get`]("+base+"store/struct.Store.html#method.get).",
 		"[`Error`]("+base+"error/enum.Error.html), such as [`Error::NotFound`]("+base+"error/enum.Error.html#variant.NotFound).",
 		"[`crate::MAX_KEYS`]("+base+"constant.MAX_KEYS.html) for the size.",
-		"name=store::Store::CAPACITY -->\nThe most values that a store holds, as [`MAX_KEYS`]("+base+"constant.MAX_KEYS.html) says.\n",
+		"name=store::Store::CAPACITY -->\nThe most values that a store holds, as set by [`MAX_KEYS`]("+base+"constant.MAX_KEYS.html).\n",
 		"Fails with [`Error::Locked`]("+base+"error/enum.Error.html#variant.Locked) when",
 		"It does not return\n[`Error::Locked`]("+base+"error/enum.Error.html#variant.Locked), and the section below names only `Self::NotFound`,\nwhich is not a variant of [`Error`]("+base+"error/enum.Error.html) for a [`Store`]("+base+"store/struct.Store.html).",
 		"| `Error::Read` |  | `read {path}: {source}` |",

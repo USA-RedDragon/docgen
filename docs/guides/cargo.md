@@ -177,7 +177,7 @@ Each row is a crate with its path, kind, version, the crates of the workspace th
 <!-- /docgen:docgen -->
 <!-- /site:editor -->
 
-To drop built-in columns, name them in `hide=`, separated by commas: `path`, `kind`, `version`, `depends` (or `depends-on`) and `description`, in any case. The `Crate` column cannot be hidden, and an unknown name, `crate` or a name given twice is an error that lists the valid names. This is the way to leave out a column that holds nothing, such as Version in a workspace whose manifests all say `0.0.0` because the versions come from git tags. The table is unchanged with no `hide=`. This one shows the crates with no Path and Version columns.
+To drop built-in columns, name them in `hide=`, separated by commas: `path`, `kind`, `version`, `depends` (or `depends-on`) and `description`, in any case. The `Crate` column cannot be hidden, and an unknown name, `crate` or a name given twice is an error that lists the valid names. This is the way to leave out a column that holds nothing, such as Version in a workspace whose manifests all set version `0.0.0` because the versions come from git tags. The table is unchanged with no `hide=`. This one shows the crates with no Path and Version columns.
 
 <!-- site:editor -->
 <!-- docgen:docgen root=internal/cli/testdata/rust page=docs/guide-crates-hide.md -->

@@ -11,7 +11,7 @@ pub struct Store<T> {
 }
 
 impl<T> Store<T> {
-    /// The most values that a store holds, as [`MAX_KEYS`](crate::MAX_KEYS) says.
+    /// The most values that a store holds, as set by [`MAX_KEYS`](crate::MAX_KEYS).
     pub const CAPACITY: usize = crate::MAX_KEYS;
 
     /// Opens the store at `path`.

@@ -153,7 +153,7 @@ The playground has no Rust compiler and no cargo. It runs one Rust program, the 
 | `docgen:code file=*.rs symbol=` | `docgen:usage crate=` |
 | `docgen:crates`, `docgen:cargo` | |
 
-The error of such a marker starts with the page, line and marker, and says `this marker needs cargo, and the playground has no Rust toolchain`. On a computer with no cargo the text ends with the hint to install Rust instead.
+The error of such a marker starts with the page, line and marker, and ends with the text `this marker needs cargo, and the playground has no Rust toolchain`. On a computer with no cargo the text ends with the hint to install Rust instead.
 
 How it works:
 
@@ -180,7 +180,7 @@ On a `v*` tag, two jobs of [release.yaml](../../.github/workflows/release.yaml) 
 
 A pull request that changes `playground/`, the Go source of docgen, `go.mod`, `go.sum`, `docs/site/build.sh`, `docs/site/cloudflare.sh`, `release.yaml` or the workflow runs the same build and the browser test in [playground.yaml](../../.github/workflows/playground.yaml), with no upload. `actions/cache` keeps the `wasm-opt` outputs by the SHA-256 of their inputs, so a pull request that changes no tool skips `wasm-opt`. A pull request can restore the caches of its own runs and of `main` only, so run the workflow by hand on `main` once to fill the cache for all pull requests, and again after a change of the Go version.
 
-`cloudflare.sh` runs `playground/site.sh`. It takes the newest `v*` tag that is not a prerelease and that has a valid playground archive, and tries up to five tags. When all tags are prereleases, prereleases count, as for `/latest/`. A tag with no archive, such as a tag whose upload is not done or failed, is skipped. For each archive, `site.sh`:
+`cloudflare.sh` runs `playground/site.sh`. It takes the newest `v*` tag that is not a prerelease and that has a valid playground archive, and checks up to five tags. When all tags are prereleases, prereleases count, as for `/latest/`. A tag with no archive, such as a tag whose upload is not done or failed, is skipped. For each archive, `site.sh`:
 
 - Downloads it with time limits, and checks its SHA-256 against the checksum file of the same release.
 - Stops on a member that is not a regular file or a directory under `playground/`, or whose path has `..`, before it extracts the archive.

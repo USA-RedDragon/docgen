@@ -181,7 +181,7 @@
 //     package, in a block of text. docgen builds it with `cargo build --locked
 //     --example` and runs it in the directory of the Cargo workspace. A nonzero
 //     exit status is an error that holds the standard error of the example,
-//     unless `exit=` expects it. An example that the
+//     unless `exit=` allows that status. An example that the
 //     package does not have is an error that lists the examples that it has.
 //   - `bin=` is the same for a binary target of the package, built with `cargo
 //     build --locked --bin`.
@@ -1096,7 +1096,7 @@
 //
 // A build failure, a panic, an exit status other than 0, 1 or 2, or output with
 // no line that starts with usage, in any letter case, and no flag line, is an
-// error. This also applies to arguments that do not ask for help, so a command
+// error. This also applies to arguments that are not a help flag, so a command
 // such as `version` must print a usage line or a flag line, such as
 // `usage: tool version`.
 //
@@ -1314,7 +1314,7 @@
 // url>/<sha>` of the user cache directory, which later runs reuse. Each entry
 // fetches once in a run, nested `docgen:docgen` runs included, and entries with
 // one `url` and `ref` share the fetch. A fetch goes to a new directory that it
-// renames at the end, so two runs at the same time do not see a part of a
+// renames at the end, so a run at the same time never finds a part of a
 // checkout. Nothing writes to a checkout: cargo builds go to a target directory
 // of the checkout in the user cache, as they do here (see Rust crates), and the
 // value test and the states hook use a copy. A `url` that is a path needs no

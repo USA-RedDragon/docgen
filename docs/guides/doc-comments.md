@@ -278,7 +278,7 @@ Fails with [`Error::Locked`](https://docs.rs/err-store/latest/err_store/error/en
 <!-- /docgen:doc -->
 
 <!-- docgen:doc crate=err-store name=store::Store::CAPACITY -->
-The most values that a store holds, as [`MAX_KEYS`](https://docs.rs/err-store/latest/err_store/constant.MAX_KEYS.html) says.
+The most values that a store holds, as set by [`MAX_KEYS`](https://docs.rs/err-store/latest/err_store/constant.MAX_KEYS.html).
 <!-- /docgen:doc -->
 ```
 <!-- /docgen:docgen -->
