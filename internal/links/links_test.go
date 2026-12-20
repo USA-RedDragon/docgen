@@ -158,6 +158,44 @@ func TestUndefinedReference(t *testing.T) {
 	}
 }
 
+func TestCitationChainIsText(t *testing.T) {
+	t.Parallel()
+	for _, page := range []string{
+		"Text.[1][2][3]\n",
+		"Text.[1][2][3][4]\n",
+		"Text.[1][2][3]\n\n[3] [Title](https://example.com/3).\n",
+	} {
+		for _, l := range Scan(page) {
+			if l.Undefined {
+				t.Errorf("Scan(%q) has %+v, want no undefined reference", page, l)
+			}
+		}
+	}
+}
+
+func TestCitationPairIsReference(t *testing.T) {
+	t.Parallel()
+	got := Scan("Text [3][4].\n")
+	want := []Link{{Line: 1, Target: "[4]", Undefined: true}}
+	if !slices.Equal(got, want) {
+		t.Errorf("Scan = %+v, want %+v", got, want)
+	}
+}
+
+func TestUndefinedReferenceAfterLink(t *testing.T) {
+	t.Parallel()
+	got := Scan("[x][a] [b][nope] [c](d.md)[e][nope2]\n\n[a]: a.md\n")
+	var undefined []string
+	for _, l := range got {
+		if l.Undefined {
+			undefined = append(undefined, l.Target)
+		}
+	}
+	if want := []string{"[nope]", "[nope2]"}; !slices.Equal(undefined, want) {
+		t.Errorf("undefined = %q, want %q (all: %+v)", undefined, want, got)
+	}
+}
+
 func TestSplit(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

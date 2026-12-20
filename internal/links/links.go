@@ -121,18 +121,20 @@ type opener struct {
 }
 
 // A linkScan holds the state of inline: the page, its definitions, and the links.
+// textEnd is the offset after the last brackets that are text, not a link.
 type linkScan struct {
-	b      []byte
-	labels map[string]*definition
-	out    []Link
-	stack  []opener
+	b       []byte
+	labels  map[string]*definition
+	out     []Link
+	stack   []opener
+	textEnd int
 }
 
 // inline returns the inline links of b, a Link for each reference with a label
 // that is not in labels, and the target of each definition in a list item that a
 // reference uses. Brackets pair inside one paragraph.
 func inline(b []byte, labels map[string]*definition) []Link {
-	s := &linkScan{b: b, labels: labels}
+	s := &linkScan{b: b, labels: labels, textEnd: -1}
 	for i := 0; i < len(b); {
 		switch b[i] {
 		case '\\':
@@ -209,19 +211,29 @@ func (s *linkScan) after(o opener, i int) (bool, int, bool) {
 	}
 	if at < len(b) && b[at] == '[' {
 		if last := labelEnd(b, at+1); last >= 0 {
-			return s.reference(text, string(b[at+1:last]), at, last+1)
+			link, next, read := s.reference(text, string(b[at+1:last]), at, last+1, o.at == s.textEnd)
+			if !link {
+				s.textEnd = at
+			}
+			return link, next, read
 		}
 	}
-	return s.use(text), 0, false
+	link := s.use(text)
+	if !link {
+		s.textEnd = at
+	}
+	return link, 0, false
 }
 
 // reference reads the reference at offset at up to the offset end. text is what
 // its first brackets hold, and name is its label, which is empty for a collapsed
-// reference. An undefined label before another bracket or a target is text.
-func (s *linkScan) reference(text, name string, at, end int) (bool, int, bool) {
+// reference. An undefined label before another bracket or a target is text, and
+// so is one whose first brackets directly follow brackets that are text (chain),
+// as in a run of citations such as [1][2][3].
+func (s *linkScan) reference(text, name string, at, end int, chain bool) (bool, int, bool) {
 	if strings.TrimSpace(name) == "" {
 		name = text
-	} else if end < len(s.b) && (s.b[end] == '(' || s.b[end] == '[') && s.labels[label(name)] == nil {
+	} else if s.labels[label(name)] == nil && (chain || end < len(s.b) && (s.b[end] == '(' || s.b[end] == '[')) {
 		return false, 0, false
 	}
 	if strings.TrimSpace(name) == "" || name[0] == '^' {
