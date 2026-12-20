@@ -18,15 +18,11 @@ func oneValue(t *testing.T, env []string, key string) string {
 	return got[0]
 }
 
-// TestSessionTempDir sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionTempDir(t *testing.T) {
+	t.Parallel()
 	cache := t.TempDir()
-	t.Setenv("XDG_CACHE_HOME", cache)
-	t.Setenv("GOTMPDIR", "/somewhere/else")
 	base := filepath.Join(cache, "docgen")
-	s := &Session{}
+	s := &Session{CacheDir: cache, Environ: withEnv("GOTMPDIR=/somewhere/else")}
 	if err := s.Close(); err != nil {
 		t.Errorf("close of an unused session: %v", err)
 	}
@@ -74,16 +70,19 @@ func TestSessionTempDir(t *testing.T) {
 	}
 }
 
-// TestSessionRelativeCache sets variables, so it does not run in parallel. With
-// a relative XDG_CACHE_HOME there is no user cache, and a relative TMPDIR must
-// not reach a go command that runs in another directory.
-//
-//nolint:paralleltest // t.Setenv, t.Chdir
+// TestSessionRelativeCache checks that a relative CacheDir does not reach a go
+// command that runs in another directory.
 func TestSessionRelativeCache(t *testing.T) {
-	t.Chdir(t.TempDir())
-	t.Setenv("XDG_CACHE_HOME", "relative")
-	t.Setenv("TMPDIR", ".")
-	s := &Session{}
+	t.Parallel()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, err := filepath.Rel(wd, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Session{CacheDir: cache}
 	defer s.Close()
 	env, err := s.Env(t.Context())
 	if err != nil {
@@ -94,16 +93,13 @@ func TestSessionRelativeCache(t *testing.T) {
 	}
 }
 
-// TestSessionNoCache sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionNoCache(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("XDG_CACHE_HOME", file)
-	s := &Session{}
+	s := &Session{CacheDir: file}
 	if _, err := s.Env(t.Context()); err == nil {
 		t.Error("Env with a cache that is a file passed")
 	}
@@ -115,12 +111,9 @@ func TestSessionNoCache(t *testing.T) {
 	}
 }
 
-// TestSessionRun sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionRun(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	s := &Session{Jobs: 2}
+	t.Parallel()
+	s := &Session{Jobs: 2, CacheDir: t.TempDir(), Environ: withEnv("GOFLAGS=", "GOENV=off")}
 	defer s.Close()
 	env, err := s.Env(t.Context())
 	if err != nil {
@@ -136,24 +129,22 @@ func TestSessionRun(t *testing.T) {
 	}
 }
 
-// savedFlags points GOENV at a file that holds the GOFLAGS value text, and
-// removes GOFLAGS from the environment. It returns the path of the file.
-func savedFlags(t *testing.T, text string) string {
+// savedFlags points the GOENV of s at a file that holds the GOFLAGS value text,
+// removes GOFLAGS from its environment and gives it a cache directory. It
+// returns the path of the file.
+func savedFlags(t *testing.T, s *Session, text string) string {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "env")
 	if err := os.WriteFile(file, []byte("GOFLAGS="+text+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GOENV", file)
-	t.Setenv("GOFLAGS", "")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	s.Environ = withEnv("GOENV="+file, "GOFLAGS=")
+	s.CacheDir = t.TempDir()
 	return file
 }
 
-// TestSessionSavedGoflags sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionSavedGoflags(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		s    *Session
 		want string
@@ -164,7 +155,7 @@ func TestSessionSavedGoflags(t *testing.T) {
 		"no settings":   {&Session{}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			savedFlags(t, "-mod=mod -tags=a")
+			savedFlags(t, c.s, "-mod=mod -tags=a")
 			defer c.s.Close()
 			env, err := c.s.Env(t.Context())
 			if err != nil {
@@ -177,12 +168,10 @@ func TestSessionSavedGoflags(t *testing.T) {
 	}
 }
 
-// TestSessionSavedGoflagsReachGo sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionSavedGoflagsReachGo(t *testing.T) {
-	savedFlags(t, "-mod=mod")
+	t.Parallel()
 	s := &Session{Jobs: 2}
+	savedFlags(t, s, "-mod=mod")
 	defer s.Close()
 	out, errOut, err := s.Run(t.Context(), t.TempDir(), "env", "GOFLAGS")
 	if err != nil {
@@ -193,14 +182,11 @@ func TestSessionSavedGoflagsReachGo(t *testing.T) {
 	}
 }
 
-// TestSessionVariableReplacesSavedGoflags sets variables, so it does not run in
-// parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionVariableReplacesSavedGoflags(t *testing.T) {
-	savedFlags(t, "-mod=mod")
-	t.Setenv("GOFLAGS", "-mod=readonly")
+	t.Parallel()
 	s := &Session{Jobs: 2}
+	savedFlags(t, s, "-mod=mod")
+	s.Environ = append(s.Environ, "GOFLAGS=-mod=readonly")
 	defer s.Close()
 	env, err := s.Env(t.Context())
 	if err != nil {
@@ -211,14 +197,12 @@ func TestSessionVariableReplacesSavedGoflags(t *testing.T) {
 	}
 }
 
-// TestSessionReadsSavedGoflagsOnce sets variables, so it does not run in
-// parallel. A change of the file after the first read has no effect, also in a
-// nested session.
-//
-//nolint:paralleltest // t.Setenv
+// TestSessionReadsSavedGoflagsOnce checks that a change of the file after the
+// first read has no effect, also in a nested session.
 func TestSessionReadsSavedGoflagsOnce(t *testing.T) {
-	file := savedFlags(t, "-mod=mod")
+	t.Parallel()
 	s := &Session{Jobs: 2}
+	file := savedFlags(t, s, "-mod=mod")
 	defer s.Close()
 	if _, err := s.Env(t.Context()); err != nil {
 		t.Fatal(err)
@@ -239,25 +223,19 @@ func TestSessionReadsSavedGoflagsOnce(t *testing.T) {
 	}
 }
 
-// TestSessionBuildTagsOfSavedGoflags sets variables, so it does not run in
-// parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestSessionBuildTagsOfSavedGoflags(t *testing.T) {
-	savedFlags(t, "-tags=a")
+	t.Parallel()
 	s := &Session{Tags: []string{"b"}}
+	savedFlags(t, s, "-tags=a")
 	defer s.Close()
 	if got := s.BuildTags(t.Context()); !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("BuildTags = %q", got)
 	}
 }
 
-// TestNestedSession sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
 func TestNestedSession(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	s := &Session{Jobs: 3, Tags: []string{"a"}}
+	t.Parallel()
+	s := &Session{Jobs: 3, Tags: []string{"a"}, CacheDir: t.TempDir()}
 	defer s.Close()
 	inner := s.Nested()
 	if inner.Jobs != 3 || !slices.Equal(inner.Tags, []string{"a"}) {

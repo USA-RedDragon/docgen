@@ -3,7 +3,6 @@ package gocmd
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -25,18 +24,29 @@ const (
 	WaitDelay = proc.WaitDelay
 )
 
-// goEnv returns the environment of the process with the jobs and tags of a run
-// added to its GOFLAGS, as flagsEnv does.
-func goEnv(jobs int, tags []string, extra ...string) []string {
-	return flagsEnv(os.Getenv("GOFLAGS"), jobs, tags, extra...)
+// lookup returns the last value of key in env, which holds KEY=value entries,
+// as exec.Cmd.Env does.
+func lookup(env []string, key string) string {
+	for i := len(env) - 1; i >= 0; i-- {
+		if v, ok := strings.CutPrefix(env[i], key+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
-// flagsEnv returns the environment of the process with GOFLAGS set to flags and
+// goEnv returns env with the jobs and tags of a run added to its GOFLAGS, as
+// flagsEnv does.
+func goEnv(env []string, jobs int, tags []string, extra ...string) []string {
+	return flagsEnv(env, lookup(env, "GOFLAGS"), jobs, tags, extra...)
+}
+
+// flagsEnv returns env with GOFLAGS set to flags and
 // the jobs and tags of a run, and with no GOTMPDIR, followed by extra. jobs 0
 // adds no -p. The tags join a -tags of flags, because the last -tags replaces the
-// ones before it. The rest of the environment does not change, so GOPROXY and
+// ones before it. The rest of env does not change, so GOPROXY and
 // GOWORK have the same effect as for any go command.
-func flagsEnv(flags string, jobs int, tags []string, extra ...string) []string {
+func flagsEnv(environ []string, flags string, jobs int, tags []string, extra ...string) []string {
 	add := func(flag string) {
 		flags = strings.TrimSpace(flags + " " + flag)
 	}
@@ -47,7 +57,7 @@ func flagsEnv(flags string, jobs int, tags []string, extra ...string) []string {
 		add("-tags=" + strings.Join(append(goflagsTags(flags), tags...), ","))
 	}
 	env := []string{}
-	for _, e := range os.Environ() {
+	for _, e := range environ {
 		k, _, _ := strings.Cut(e, "=")
 		if k != "GOFLAGS" && k != "GOTMPDIR" {
 			env = append(env, e)

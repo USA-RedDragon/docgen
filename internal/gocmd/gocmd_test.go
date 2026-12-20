@@ -20,15 +20,26 @@ func envValues(env []string, key string) []string {
 	return out
 }
 
-// TestGoEnv sets variables, so it does not run in parallel.
-//
-//nolint:paralleltest // t.Setenv
+// withEnv returns the environment of the process with each KEY=value of set
+// added and the earlier entries of its keys removed.
+func withEnv(set ...string) []string {
+	drop := map[string]bool{}
+	for _, e := range set {
+		k, _, _ := strings.Cut(e, "=")
+		drop[k] = true
+	}
+	var env []string
+	for _, e := range os.Environ() {
+		if k, _, _ := strings.Cut(e, "="); !drop[k] {
+			env = append(env, e)
+		}
+	}
+	return append(env, set...)
+}
+
 func TestGoEnv(t *testing.T) {
-	t.Setenv("GOPROXY", "https://proxy.example.com")
-	t.Setenv("GOFLAGS", "-mod=mod")
-	t.Setenv("GOWORK", "/somewhere/go.work")
-	t.Setenv("GOTMPDIR", "/old")
-	env := goEnv(2, []string{"a", "b"}, "DOCGEN_STATES_OUT=/x")
+	t.Parallel()
+	env := goEnv(withEnv("GOPROXY=https://proxy.example.com", "GOFLAGS=-mod=mod", "GOWORK=/somewhere/go.work", "GOTMPDIR=/old"), 2, []string{"a", "b"}, "DOCGEN_STATES_OUT=/x")
 	for k, want := range map[string][]string{
 		"GOPROXY":           {"https://proxy.example.com"},
 		"GOWORK":            {"/somewhere/go.work"},
@@ -42,17 +53,16 @@ func TestGoEnv(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // t.Setenv
 func TestGoEnvLeavesParallelismToGo(t *testing.T) {
-	t.Setenv("GOFLAGS", "-p=3")
-	if got, want := envValues(goEnv(0, nil), "GOFLAGS"), []string{"-p=3"}; !slices.Equal(got, want) {
+	t.Parallel()
+	if got, want := envValues(goEnv(withEnv("GOFLAGS=-p=3"), 0, nil), "GOFLAGS"), []string{"-p=3"}; !slices.Equal(got, want) {
 		t.Errorf("GOFLAGS = %q, want %q", got, want)
 	}
 }
 
 func TestGoEnvKeepsOthers(t *testing.T) {
 	t.Parallel()
-	env := goEnv(2, nil)
+	env := goEnv(os.Environ(), 2, nil)
 	for _, e := range os.Environ() {
 		k, _, _ := strings.Cut(e, "=")
 		switch k {
@@ -67,7 +77,7 @@ func TestGoEnvKeepsOthers(t *testing.T) {
 
 func TestRunOutput(t *testing.T) {
 	t.Parallel()
-	out, errOut, err := Run(t.Context(), t.TempDir(), goEnv(2, nil), "env", "GOFLAGS", "GOMAXPROCS")
+	out, errOut, err := Run(t.Context(), t.TempDir(), goEnv(os.Environ(), 2, nil), "env", "GOFLAGS", "GOMAXPROCS")
 	if err != nil {
 		t.Fatalf("go env: %v\n%s", err, errOut)
 	}
@@ -78,7 +88,7 @@ func TestRunOutput(t *testing.T) {
 
 func TestRunFailure(t *testing.T) {
 	t.Parallel()
-	out, errOut, err := Run(t.Context(), t.TempDir(), goEnv(2, nil), "no-such-subcommand")
+	out, errOut, err := Run(t.Context(), t.TempDir(), goEnv(os.Environ(), 2, nil), "no-such-subcommand")
 	var ee *exec.ExitError
 	if !errors.As(err, &ee) {
 		t.Fatalf("err = %v, want an exit error", err)
@@ -92,13 +102,13 @@ func TestRunCanceled(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := Run(ctx, t.TempDir(), goEnv(2, nil), "version"); !errors.Is(err, context.Canceled) {
+	if _, _, err := Run(ctx, t.TempDir(), goEnv(os.Environ(), 2, nil), "version"); !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want context.Canceled", err)
 	}
 }
 
-//nolint:paralleltest // t.Setenv
 func TestGoEnvMergesTags(t *testing.T) {
+	t.Parallel()
 	for goflags, want := range map[string]string{
 		"":                             "-tags=c",
 		"-tags=a":                      "-tags=a -tags=a,c",
@@ -109,16 +119,15 @@ func TestGoEnvMergesTags(t *testing.T) {
 		`-ldflags=-tags=z`:             "-ldflags=-tags=z -tags=c",
 		`'-gcflags=all=-N -l' -tags=a`: `'-gcflags=all=-N -l' -tags=a -tags=a,c`,
 	} {
-		t.Setenv("GOFLAGS", goflags)
-		if got := oneValue(t, goEnv(0, []string{"c"}), "GOFLAGS"); got != want {
+		if got := oneValue(t, goEnv(withEnv("GOFLAGS="+goflags), 0, []string{"c"}), "GOFLAGS"); got != want {
 			t.Errorf("GOFLAGS %q: %q, want %q", goflags, got, want)
 		}
 	}
-	t.Setenv("GOFLAGS", "-tags=a")
-	if got := oneValue(t, goEnv(0, nil), "GOFLAGS"); got != "-tags=a" {
+	tagged := withEnv("GOFLAGS=-tags=a")
+	if got := oneValue(t, goEnv(tagged, 0, nil), "GOFLAGS"); got != "-tags=a" {
 		t.Errorf("no tags: %q", got)
 	}
-	if got := (&Session{Tags: []string{"c"}}).BuildTags(t.Context()); !slices.Equal(got, []string{"a", "c"}) {
+	if got := (&Session{Environ: tagged, Tags: []string{"c"}}).BuildTags(t.Context()); !slices.Equal(got, []string{"a", "c"}) {
 		t.Errorf("BuildTags = %q", got)
 	}
 }

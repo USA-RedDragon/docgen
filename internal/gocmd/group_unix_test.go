@@ -84,7 +84,7 @@ func TestRunCancelStopsProgram(t *testing.T) {
 			t.Parallel()
 			dir := writeProgram(t, strings.Replace(holdProgram, "IGNORE", ignore, 1))
 			file := filepath.Join(t.TempDir(), "pid")
-			env := goEnv(2, nil, "GOTMPDIR="+t.TempDir())
+			env := goEnv(os.Environ(), 2, nil, "GOTMPDIR="+t.TempDir())
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			done := make(chan error, 1)
@@ -129,7 +129,7 @@ func main() {
 }
 `)
 	start := time.Now()
-	out, errOut, err := Run(t.Context(), dir, goEnv(2, nil), "run", ".")
+	out, errOut, err := Run(t.Context(), dir, goEnv(os.Environ(), 2, nil), "run", ".")
 	if err != nil {
 		t.Fatalf("Run: %v\n%s", err, errOut)
 	}

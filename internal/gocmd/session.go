@@ -15,14 +15,20 @@ import (
 // build directory of an interrupted go command is where Close removes it, and
 // builds are not on a tmpfs. Env and WorkDir make the directory on first use, so
 // with no go command there is no change in the cache. Jobs is the -p value of the
-// go commands, and 0 adds no -p. Tags holds the build tags of the go commands. The
-// zero value is ready to use. The methods are safe for concurrent use, other than
-// SetWorkspace, which comes before the first command.
+// go commands, and 0 adds no -p. Tags holds the build tags of the go commands.
+// Environ and CacheDir replace the environment and the user cache of the process.
+// The zero value is ready to use. The methods are safe for concurrent use, other
+// than SetWorkspace, which comes before the first command.
 type Session struct {
 	// Go is the go command, and "" means go on PATH.
-	Go        string
-	Jobs      int
-	Tags      []string
+	Go   string
+	Jobs int
+	Tags []string
+	// Environ is the environment of the go commands, and nil means os.Environ().
+	Environ []string
+	// CacheDir holds the docgen directory of the session, and "" means the
+	// user cache.
+	CacheDir  string
 	mu        sync.Mutex
 	dir       string
 	parent    *Session
@@ -35,7 +41,7 @@ type Session struct {
 // Nested returns a session with the settings of s. Its temporary directory is
 // in the one of s, and it reads the saved GOFLAGS of s.
 func (s *Session) Nested() *Session {
-	return &Session{Go: s.Go, Jobs: s.Jobs, Tags: s.Tags, parent: s}
+	return &Session{Go: s.Go, Jobs: s.Jobs, Tags: s.Tags, Environ: s.Environ, CacheDir: s.CacheDir, parent: s}
 }
 
 // SetWorkspace sets the GOWORK value of the go commands of the session.
@@ -46,12 +52,20 @@ func (s *Session) SetWorkspace(value string) {
 // Workspace returns the GOWORK value of the go commands of the session: the value
 // of SetWorkspace in the session or a parent, or else the value of the process.
 func (s *Session) Workspace() string {
-	for ; s != nil; s = s.parent {
-		if s.workspace != nil {
-			return *s.workspace
+	for p := s; p != nil; p = p.parent {
+		if p.workspace != nil {
+			return *p.workspace
 		}
 	}
-	return os.Getenv("GOWORK")
+	return lookup(s.environment(), "GOWORK")
+}
+
+// environment returns the environment of the go commands of the session.
+func (s *Session) environment() []string {
+	if s.Environ == nil {
+		return os.Environ()
+	}
+	return s.Environ
 }
 
 func (s *Session) tempDir() (string, error) {
@@ -80,9 +94,12 @@ func (s *Session) baseDir() (string, error) {
 	if s.parent != nil {
 		return s.parent.tempDir()
 	}
-	base, err := os.UserCacheDir()
-	if err != nil {
-		base = os.TempDir()
+	base := s.CacheDir
+	if base == "" {
+		var err error
+		if base, err = os.UserCacheDir(); err != nil {
+			base = os.TempDir()
+		}
 	}
 	base = filepath.Join(base, "docgen")
 	if err := os.MkdirAll(base, 0o750); err != nil {
@@ -111,7 +128,7 @@ func (s *Session) savedGoflags(ctx context.Context) (string, error) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, ToolTimeout)
 		defer cancel()
-		out, errOut, err := s.RunEnv(ctx, dir, os.Environ(), "env", "GOFLAGS")
+		out, errOut, err := s.RunEnv(ctx, dir, s.environment(), "env", "GOFLAGS")
 		if err != nil {
 			s.savedErr = fmt.Errorf("go env GOFLAGS: %w\n%s", err, errOut)
 			return
@@ -128,19 +145,19 @@ func (s *Session) Env(ctx context.Context, extra ...string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	flags := os.Getenv("GOFLAGS")
+	flags := lookup(s.environment(), "GOFLAGS")
 	if flags == "" && (s.Jobs > 0 || len(s.Tags) > 0) {
 		if flags, err = s.savedGoflags(ctx); err != nil {
 			return nil, err
 		}
 	}
-	return flagsEnv(flags, s.Jobs, s.Tags, append([]string{"GOTMPDIR=" + dir, "GOWORK=" + s.Workspace()}, extra...)...), nil
+	return flagsEnv(s.environment(), flags, s.Jobs, s.Tags, append([]string{"GOTMPDIR=" + dir, "GOWORK=" + s.Workspace()}, extra...)...), nil
 }
 
 // BuildTags returns the build tags of the go commands: those of a -tags in
 // GOFLAGS, or else in the saved GOFLAGS, then Tags.
 func (s *Session) BuildTags(ctx context.Context) []string {
-	flags := os.Getenv("GOFLAGS")
+	flags := lookup(s.environment(), "GOFLAGS")
 	if flags == "" {
 		flags, _ = s.savedGoflags(ctx)
 	}
