@@ -6,12 +6,12 @@ internal/cargo/lock_flock.go	20	19
 internal/cargo/manifest.go	95	84
 internal/cargo/manifestws.go	265	249
 internal/cargo/workspace.go	65	60
-internal/cli/config.go	49	49
-internal/cli/config_configulator.go	406	136
+internal/cli/config.go	51	51
+internal/cli/config_configulator.go	435	154
 internal/cli/copyconfig.go	26	23
 internal/cli/main.go	87	84
 internal/cli/root.go	11	11
-internal/cli/yaml.go	7	7
+internal/cli/yaml.go	13	13
 internal/defaults/defaults.go	13	13
 internal/defaults/tracer.go	87	84
 internal/diff/diff.go	129	128
@@ -77,8 +77,8 @@ internal/gen/values.go	116	107
 internal/gen/var.go	15	15
 internal/gen/warm.go	29	28
 internal/gen/write.go	16	13
-internal/gocmd/gocmd.go	46	46
-internal/gocmd/session.go	82	74
+internal/gocmd/gocmd.go	48	48
+internal/gocmd/session.go	85	77
 internal/godoc/godoc.go	128	127
 internal/gomod/contain.go	59	54
 internal/gomod/gomod.go	114	102
@@ -99,7 +99,7 @@ internal/marker/parse.go	59	57
 internal/marker/unwrap.go	17	16
 internal/marker/wrap.go	42	42
 internal/proc/group_unix.go	9	9
-internal/proc/proc.go	26	26
+internal/proc/proc.go	34	34
 internal/remote/mount.go	38	38
 internal/remote/remote.go	203	170
 internal/rustfixture/rustfixture.go	25	20
