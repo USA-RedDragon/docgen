@@ -408,12 +408,29 @@ func goShim(t *testing.T) (string, runOptions) {
 	}
 	script := "#!/bin/sh\nd=" + dir + "\nf=$(mktemp \"$d/live.XXXXXX\")\nls \"$d\" | grep -c '^live' >>\"$d/peaks\"\necho \"$GOFLAGS\" >>\"$d/flags\"\nsleep 0.1\n" +
 		goBin + " \"$@\"\nrc=$?\nrm -f \"$f\"\nexit $rc\n"
-	if err := os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o700); err != nil { //nolint:gosec // a program
-		t.Fatal(err)
-	}
+	writeProgram(t, filepath.Join(dir, "go"), script)
 	opts := testOptions(t)
 	opts.goPath = filepath.Join(dir, "go")
 	return dir, opts
+}
+
+// writeProgram writes text to the program path through a cp child process. A
+// file this process opens for writing stays open in every child that another
+// parallel test forks until that child runs its own program, and running the
+// file in that window fails with "text file busy" (golang/go#22315). The cp
+// child holds the only descriptor that writes the program.
+func writeProgram(t *testing.T, path, text string) {
+	t.Helper()
+	src := filepath.Join(t.TempDir(), "program")
+	if err := os.WriteFile(src, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.CommandContext(t.Context(), "cp", src, path).CombinedOutput(); err != nil {
+		t.Fatalf("cp: %v: %s", err, out)
+	}
+	if err := os.Chmod(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func goPeak(t *testing.T, shim string) int {
