@@ -5,12 +5,38 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"time"
 )
 
 // WaitDelay limits the wait for a process after its context ends.
 const WaitDelay = 5 * time.Second
+
+// A LimitError is the error of a command that the end of a limit from
+// WithLimit stopped. It reads as the cause of the stop, so that a command that a
+// user interrupt stopped does not.
+type LimitError struct {
+	// Limit is the duration that ended.
+	Limit time.Duration
+}
+
+func (e *LimitError) Error() string {
+	return fmt.Sprintf("stopped after the %s timeout; raise timeout in .docgen.yaml or with -timeout (0 for no limit)", e.Limit)
+}
+
+// Unwrap returns context.DeadlineExceeded.
+func (e *LimitError) Unwrap() error { return context.DeadlineExceeded }
+
+// WithLimit returns a context that ends after limit, with a *LimitError as its
+// cause. A limit of 0 or less sets none. RunGroup, and so Run and RunCombined,
+// return the *LimitError for a command that the limit stopped.
+func WithLimit(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	if limit <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeoutCause(ctx, limit, &LimitError{Limit: limit})
+}
 
 // Run runs the tool name with args in dir and returns its standard output and
 // standard error. When ctx ends, Run sends an interrupt to the process group of
@@ -57,6 +83,10 @@ func RunGroup(ctx context.Context, cmd *exec.Cmd) error {
 	err := cmd.Run()
 	if ctx.Err() != nil {
 		killGroup(cmd)
+		var limit *LimitError
+		if err != nil && errors.As(context.Cause(ctx), &limit) {
+			err = limit
+		}
 	} else if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil
 	}
