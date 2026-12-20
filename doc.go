@@ -1017,7 +1017,7 @@
 // A table of the crates of a Cargo workspace.
 //
 //	docgen:crates [kind=<lib|proc-macro|bin>] [deps=<normal|dev|build|all>] [match=<glob>] [repo=<name>]
-//	              [columns=<metadata.key>[,<metadata.key>...]]
+//	              [hide=<column>[,<column>...]] [columns=<metadata.key>[,<metadata.key>...]]
 //
 // Each row is a crate: its name, its path relative to the repository root, its
 // kind (`lib`, `proc-macro` or `bin`, and `lib, bin` for a crate that has both),
@@ -1041,6 +1041,16 @@
 //     `dev`, `build`, or `all`. With `all`, a dev or build dependency has its kind
 //     in parentheses.
 //   - `match=` is a glob, as in Go's `path.Match`, for the names of the crates.
+//   - `hide=` removes built-in columns from the table. The names are `path`,
+//     `kind`, `version`, `depends` (or `depends-on`, the same column) and
+//     `description`, in any case, separated by commas. The columns that remain
+//     keep their order, and the table with no `hide=` is unchanged. `crate` is
+//     the key column, so `hide=crate` is an error; so is a name that is not in
+//     the list, which includes the spelling `depends on` and the name of a
+//     `columns=` column, and so is a name given twice, `depends` and `depends-on`
+//     being the same name. The error lists the names that are valid. A `columns=`
+//     column is not hidden by `hide=`: leave its key out of `columns=`. It works with
+//     no cargo too.
 //   - `columns=` adds a column after Description for each key of the table
 //     `[package.metadata]` of the `Cargo.toml` of a crate, in the order given. Each
 //     key is a dotted path written as `metadata.<key>[.<key>...]`, so
@@ -1056,8 +1066,8 @@
 //     table, so an error. It works with no cargo too, since docgen reads the
 //     key from the `Cargo.toml` of the crate, as `cargo metadata` does.
 //
-// A value that is not one of the lists, a glob that is not valid, a crate outside
-// the repository, no crate that matches and a missing `Cargo.toml` in the module
+// A value that is not one of the lists, a `hide=` name that is not valid, a glob that
+// is not valid, a crate outside the repository, no crate that matches and a missing `Cargo.toml` in the module
 // directory are errors.
 //
 // With `repo=`, the table lists the crates of the Cargo workspace of that entry

@@ -3479,7 +3479,7 @@ thiserror = "2"
 A table of the crates of a Cargo workspace.
 
 	docgen:crates [kind=<lib|proc-macro|bin>] [deps=<normal|dev|build|all>] [match=<glob>] [repo=<name>]
-	              [columns=<metadata.key>[,<metadata.key>...]]
+	              [hide=<column>[,<column>...]] [columns=<metadata.key>[,<metadata.key>...]]
 
 Each row is a crate: its name, its path relative to the repository root, its kind (`lib`, `proc-macro` or `bin`, and `lib, bin` for a crate that has both), its version, the crates of the same workspace that it depends on, as `cargo metadata` reports them, and its description. Rows are in name order. The workspace is the one of the Rust markers (see Rust crates).
 
@@ -3488,9 +3488,10 @@ The description is the `description` of the `Cargo.toml` of the crate, with `des
   - `kind=` lists only the crates with a target of that kind.
   - `deps=` is the kind of dependency in the Depends on column: `normal`, the default, `dev`, `build`, or `all`. With `all`, a dev or build dependency has its kind in parentheses.
   - `match=` is a glob, as in Go's `path.Match`, for the names of the crates.
+  - `hide=` removes built-in columns from the table. The names are `path`, `kind`, `version`, `depends` (or `depends-on`, the same column) and `description`, in any case, separated by commas. The columns that remain keep their order, and the table with no `hide=` is unchanged. `crate` is the key column, so `hide=crate` is an error; so is a name that is not in the list, which includes the spelling `depends on` and the name of a `columns=` column, and so is a name given twice, `depends` and `depends-on` being the same name. The error lists the names that are valid. A `columns=` column is not hidden by `hide=`: leave its key out of `columns=`. It works with no cargo too.
   - `columns=` adds a column after Description for each key of the table `[package.metadata]` of the `Cargo.toml` of a crate, in the order given. Each key is a dotted path written as `metadata.<key>[.<key>...]`, so `metadata.docs.tier` is `package.metadata.docs.tier`. The full `package.metadata.` form is not accepted. A key is bare TOML: letters, digits, `-` and `_`, so a quoted key and a key with a dot in it are not possible. The header of the column is the last key, `tier` for that one. A crate with no such key has an empty cell. A string, boolean, number or date has its text, a number as TOML writes it, and an array of those has its items joined by `, `. A table, or an array with a table or an array in it, is an error that names the crate and the key, and so is a bad key. Workspace inheritance does not apply to metadata: `[workspace.metadata]` is not read, and `owner.workspace = true` is a table, so an error. It works with no cargo too, since docgen reads the key from the `Cargo.toml` of the crate, as `cargo metadata` does.
 
-A value that is not one of the lists, a glob that is not valid, a crate outside the repository, no crate that matches and a missing `Cargo.toml` in the module directory are errors.
+A value that is not one of the lists, a `hide=` name that is not valid, a glob that is not valid, a crate outside the repository, no crate that matches and a missing `Cargo.toml` in the module directory are errors.
 
 With `repo=`, the table lists the crates of the Cargo workspace of that entry of the `repos` setting (see Remote repositories).
 <!-- /docgen:doc -->
@@ -3550,6 +3551,54 @@ With `repo=`, the table lists the crates of the Cargo workspace of that entry of
 | `core-a-bin` | `crates/core-a-bin` | bin | 0.1.0 |  | A fixture workspace |
 | `run-c` | `crates/run-c` | lib, bin | 0.1.0 |  | Helpers to run and to test. |
 | `tool` | `crates/tool` | bin | 0.2.0 | `limits` |  |
+<!-- /docgen:crates -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### Without the Path and Version columns, with `hide=`
+
+<!-- site:editor -->
+<!-- docgen:docgen root=internal/cli/testdata/rust page=docs/guide-crates-hide.md -->
+#### Before
+
+```
+<!-- docgen:crates match=cargo-b-* hide=version,path -->
+<!-- /docgen:crates -->
+```
+
+#### After
+
+```
+<!-- docgen:crates match=cargo-b-* hide=version,path -->
+| Crate | Kind | Depends on | Description |
+|---|---|---|---|
+| `cargo-b-cli` | bin | `cargo-b-core` |  |
+| `cargo-b-core` | lib | `limits` | Core of the cargo marker fixture |
+<!-- /docgen:crates -->
+```
+<!-- /docgen:docgen -->
+<!-- /site:editor -->
+
+#### Only the Crate and Version columns and a metadata column, with `hide=` (any case, `depends-on`) and `columns=`
+
+<!-- site:editor -->
+<!-- docgen:docgen root=internal/cli/testdata/rust page=docs/guide-crates-hide-all.md -->
+#### Before
+
+```
+<!-- docgen:crates match=cargo-b-* hide=Kind,depends-on,Description,path columns=metadata.fixture.owner -->
+<!-- /docgen:crates -->
+```
+
+#### After
+
+```
+<!-- docgen:crates match=cargo-b-* hide=Kind,depends-on,Description,path columns=metadata.fixture.owner -->
+| Crate | Version | owner |
+|---|---|---|
+| `cargo-b-cli` | 0.3.0 | tools |
+| `cargo-b-core` | 0.3.0 | platform |
 <!-- /docgen:crates -->
 ```
 <!-- /docgen:docgen -->
