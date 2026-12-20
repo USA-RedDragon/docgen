@@ -9,7 +9,7 @@ internal/cargo/workspace.go	65	60
 internal/cli/config.go	49	49
 internal/cli/config_configulator.go	406	136
 internal/cli/copyconfig.go	26	23
-internal/cli/main.go	85	82
+internal/cli/main.go	87	84
 internal/cli/root.go	11	11
 internal/cli/yaml.go	7	7
 internal/defaults/defaults.go	13	13
@@ -77,8 +77,8 @@ internal/gen/values.go	116	107
 internal/gen/var.go	15	15
 internal/gen/warm.go	29	28
 internal/gen/write.go	16	13
-internal/gocmd/gocmd.go	42	42
-internal/gocmd/session.go	77	70
+internal/gocmd/gocmd.go	46	46
+internal/gocmd/session.go	82	74
 internal/godoc/godoc.go	128	127
 internal/gomod/contain.go	59	54
 internal/gomod/gomod.go	114	102
