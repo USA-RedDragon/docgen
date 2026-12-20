@@ -57,6 +57,14 @@ func testOptions(t *testing.T) runOptions {
 	return opts
 }
 
+// noCargoOptions returns the options of a run that finds no cargo.
+func noCargoOptions(t *testing.T) runOptions {
+	t.Helper()
+	opts := testOptions(t)
+	opts.cargoPath = filepath.Join(t.TempDir(), "no-cargo")
+	return opts
+}
+
 func needCargo(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("cargo"); err != nil {

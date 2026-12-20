@@ -397,8 +397,9 @@ const maxChain = 8
 // goShim writes a go command that records each run in a new directory and then
 // runs the real one. It holds each run for a moment, so runs that can overlap
 // do. The directory holds a line in peaks for each run, with the number of runs
-// that were alive, and a line in flags with its GOFLAGS.
-func goShim(t *testing.T) string {
+// that were alive, and a line in flags with its GOFLAGS. goShim returns the
+// directory and the options of a run that uses the shim as its go command.
+func goShim(t *testing.T) (string, runOptions) {
 	t.Helper()
 	dir := t.TempDir()
 	goBin, err := exec.LookPath("go")
@@ -410,8 +411,9 @@ func goShim(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o700); err != nil { //nolint:gosec // a program
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return dir
+	opts := testOptions(t)
+	opts.goPath = filepath.Join(dir, "go")
+	return dir, opts
 }
 
 func goPeak(t *testing.T, shim string) int {
@@ -431,8 +433,8 @@ func goPeak(t *testing.T, shim string) int {
 	return peak
 }
 
-//nolint:paralleltest // t.Setenv
 func TestGoCommandLimit(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{
 		"p/p.go":    machineFiles,
 		"docs/p.md": "<!-- docgen:const pkg=p name=On --><!-- /docgen:const -->\n",
@@ -445,8 +447,8 @@ func TestGoCommandLimit(t *testing.T) {
 	}
 	files["docs/q.md"] = page.String()
 	root := pageRepo(t, files)
-	shim := goShim(t)
-	if rc, log := docgen(t, root, "update", "-jobs", "32"); rc != 0 {
+	shim, opts := goShim(t)
+	if rc, log := docgenWith(t, opts, root, "update", "-jobs", "32"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	if peak := goPeak(t, shim); peak > 8 || peak < 4 {
@@ -457,12 +459,12 @@ func TestGoCommandLimit(t *testing.T) {
 //nolint:paralleltest // t.Setenv
 func TestJobsZeroLeavesParallelismToGo(t *testing.T) {
 	root := pageRepo(t, map[string]string{
-		"p/p.go":    "package p\n\nconst N = 1\n",
-		"docs/p.md": "<!-- docgen:const pkg=p name=N --><!-- /docgen:const -->\n",
+		"p/main.go": "package main\n\nfunc main() { println() }\n",
+		"docs/p.md": "<!-- docgen:output cmd=p empty=true --><!-- /docgen:output -->\n",
 	})
-	shim := goShim(t)
+	shim, opts := goShim(t)
 	t.Setenv("GOFLAGS", "-p=2")
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
 	b, err := os.ReadFile(filepath.Join(shim, "flags"))

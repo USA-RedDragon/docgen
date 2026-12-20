@@ -2,7 +2,6 @@ package cli
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -54,24 +53,6 @@ const cargoPage = `- <!-- docgen:const crate=core-a name=limits::MAX_JOBS --><!-
 <!-- /docgen:config -->
 `
 
-// noCargoPath sets PATH to a new directory that holds only the go command,
-// so that a run finds no cargo and no rustc.
-func noCargoPath(t *testing.T) {
-	t.Helper()
-	goCmd, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("the go command is not on PATH")
-	}
-	if goCmd, err = filepath.EvalSymlinks(goCmd); err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	if err := os.Symlink(goCmd, filepath.Join(bin, filepath.Base(goCmd))); err != nil {
-		t.Skip("no symlinks here:", err)
-	}
-	t.Setenv("PATH", bin)
-}
-
 // builtHelper builds the helper with cargo into the helper cache of the
 // tests and returns its path.
 func builtHelper(t *testing.T) string {
@@ -92,6 +73,7 @@ func builtHelper(t *testing.T) string {
 // both runs write the same text. Each marker that needs cargo is an error
 // that names it.
 func TestRustPrebuiltHelperNoCargo(t *testing.T) {
+	t.Parallel()
 	needCargo(t)
 	bin := builtHelper(t)
 	files := map[string]string{}
@@ -106,14 +88,14 @@ func TestRustPrebuiltHelperNoCargo(t *testing.T) {
 	if rc, log := docgen(t, root, "update"); rc != 0 {
 		t.Fatalf("update with cargo: rc %d, log:\n%s", rc, log)
 	}
-	noCargoPath(t)
-	t.Setenv(rustsrc.BinEnv, bin)
-	if rc, log := docgen(t, root, "check"); rc != 0 {
+	opts := noCargoOptions(t)
+	opts.rustHelper = bin
+	if rc, log := docgenWith(t, opts, root, "check"); rc != 0 {
 		t.Fatalf("check of the helper guides: rc %d, log:\n%s", rc, log)
 	}
 
 	writeTree(t, root, map[string]string{"docs/cargo.md": cargoPage})
-	rc, log := docgen(t, root, "update")
+	rc, log := docgenWith(t, opts, root, "update")
 	if rc != 1 {
 		t.Fatalf("update: rc %d, want 1; log:\n%s", rc, log)
 	}
@@ -132,9 +114,11 @@ func TestRustPrebuiltHelperNoCargo(t *testing.T) {
 // TestRustHelperEnvMissing runs docgen with DOCGEN_RUST_HELPER set to a file
 // that does not exist.
 func TestRustHelperEnvMissing(t *testing.T) {
+	t.Parallel()
 	root := rustRepo(t, map[string]string{"docs/doc.md": "<!-- docgen:doc crate=core-a name=net -->\n<!-- /docgen:doc -->\n"})
-	t.Setenv(rustsrc.BinEnv, "no-such-helper")
-	rc, log := docgen(t, root, "update")
+	opts := testOptions(t)
+	opts.rustHelper = filepath.Join(root, "no-such-helper")
+	rc, log := docgenWith(t, opts, root, "update")
 	if rc != 1 {
 		t.Fatalf("rc %d, want 1; log:\n%s", rc, log)
 	}

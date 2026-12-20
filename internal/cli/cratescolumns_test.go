@@ -47,9 +47,9 @@ tier = "gold"
 	return root
 }
 
-func checkColumns(t *testing.T, root string) {
+func checkColumns(t *testing.T, opts runOptions, root string) {
 	t.Helper()
-	got := updateTwice(t, root, "docs/p.md")
+	got := updateTwiceWith(t, opts, root, "docs/p.md")
 	wantIn(t, got,
 		"| Crate | Path | Kind | Version | Depends on | Description | owner | stable | level | ratio | tags | tier | created |",
 		"|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -64,19 +64,21 @@ const columnsAll = `columns=metadata.fixture.owner,metadata.fixture.stable,metad
 func TestCratesColumns(t *testing.T) {
 	t.Parallel()
 	needCargo(t)
-	checkColumns(t, columnsRepo(t, columnsAll))
+	checkColumns(t, testOptions(t), columnsRepo(t, columnsAll))
 }
 
 func TestCratesColumnsNoCargo(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	checkColumns(t, columnsRepo(t, columnsAll))
+	t.Parallel()
+	opts := noCargoOptions(t)
+	checkColumns(t, opts, columnsRepo(t, columnsAll))
 }
 
 func TestCratesColumnsNoWorkspaceInheritance(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	t.Parallel()
+	opts := noCargoOptions(t)
 	root := columnsRepo(t, "match=b columns=metadata.fixture.owner")
 	writeTree(t, root, map[string]string{"crates/b/Cargo.toml": "[package]\nname = \"b\"\nversion.workspace = true\nedition.workspace = true\n\n[package.metadata.fixture]\nowner.workspace = true\n"})
-	rc, log := docgen(t, root, "check")
+	rc, log := docgenWith(t, opts, root, "check")
 	if rc != 1 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
@@ -110,10 +112,11 @@ func TestCratesColumnsErrors(t *testing.T) {
 }
 
 func TestCratesColumnsNestedArray(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	t.Parallel()
+	opts := noCargoOptions(t)
 	root := columnsRepo(t, "columns=metadata.fixture.owner")
 	writeTree(t, root, map[string]string{"crates/c/Cargo.toml": "[package]\nname = \"c\"\nversion.workspace = true\nedition.workspace = true\n\n[package.metadata.fixture]\nowner = [[1], \"x\"]\n"})
-	rc, log := docgen(t, root, "check")
+	rc, log := docgenWith(t, opts, root, "check")
 	if rc != 1 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}

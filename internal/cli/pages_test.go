@@ -33,14 +33,20 @@ func readPage(t *testing.T, root, name string) string {
 
 func updateTwice(t *testing.T, root, name string) string {
 	t.Helper()
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	return updateTwiceWith(t, testOptions(t), root, name)
+}
+
+// updateTwiceWith is updateTwice with the run options opts.
+func updateTwiceWith(t *testing.T, opts runOptions, root, name string) string {
+	t.Helper()
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("first update: rc %d, log:\n%s", rc, log)
 	}
 	first := readPage(t, root, name)
-	if rc, log := docgen(t, root, "check"); rc != 0 {
+	if rc, log := docgenWith(t, opts, root, "check"); rc != 0 {
 		t.Fatalf("check after update: rc %d, log:\n%s\npage:\n%s", rc, log, first)
 	}
-	if rc, log := docgen(t, root, "update"); rc != 0 {
+	if rc, log := docgenWith(t, opts, root, "update"); rc != 0 {
 		t.Fatalf("second update: rc %d, log:\n%s", rc, log)
 	}
 	if second := readPage(t, root, name); second != first {

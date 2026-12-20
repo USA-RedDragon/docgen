@@ -22,12 +22,18 @@ func copyFixture(t *testing.T, dst string) {
 
 func docgen(t *testing.T, dir string, args ...string) (int, string) {
 	t.Helper()
+	return docgenWith(t, testOptions(t), dir, args...)
+}
+
+// docgenWith is docgen with the run options opts.
+func docgenWith(t *testing.T, opts runOptions, dir string, args ...string) (int, string) {
+	t.Helper()
 	f, err := os.CreateTemp(t.TempDir(), "log")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	rc := runTo(t.Context(), dir, args, os.Stdout, f, testOptions(t))
+	rc := runTo(t.Context(), dir, args, os.Stdout, f, opts)
 	b, _ := os.ReadFile(f.Name())
 	return rc, string(b)
 }

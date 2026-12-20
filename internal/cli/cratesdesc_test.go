@@ -39,9 +39,10 @@ description = "Shared words"
 }
 
 func TestCratesDescription(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	t.Parallel()
+	opts := noCargoOptions(t)
 	root := descriptionRepo(t)
-	got := updateTwice(t, root, "docs/p.md")
+	got := updateTwiceWith(t, opts, root, "docs/p.md")
 	wantIn(t, got,
 		"| Crate | Path | Kind | Version | Depends on | Description |",
 		"| `manifest` | `crates/manifest` | lib | 1.0.0 |  | From the manifest \\| with a pipe |",

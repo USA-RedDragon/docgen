@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-func checkHide(t *testing.T, root string) {
+func checkHide(t *testing.T, opts runOptions, root string) {
 	t.Helper()
-	got := updateTwice(t, root, "docs/p.md")
+	got := updateTwiceWith(t, opts, root, "docs/p.md")
 	wantIn(t, got,
 		"| Crate | Kind | Description |",
 		"|---|---|---|",
@@ -19,16 +19,18 @@ func checkHide(t *testing.T, root string) {
 func TestCratesHide(t *testing.T) {
 	t.Parallel()
 	needCargo(t)
-	checkHide(t, columnsRepo(t, "hide=Path,VERSION,depends"))
+	checkHide(t, testOptions(t), columnsRepo(t, "hide=Path,VERSION,depends"))
 }
 
 func TestCratesHideNoCargo(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	checkHide(t, columnsRepo(t, "hide=path,version,depends-on"))
+	t.Parallel()
+	opts := noCargoOptions(t)
+	checkHide(t, opts, columnsRepo(t, "hide=path,version,depends-on"))
 }
 
 func TestCratesHideSpelling(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	t.Parallel()
+	opts := noCargoOptions(t)
 	for _, c := range []struct{ hide, want string }{
 		{"depends", "| Crate | Path | Kind | Version | Description |"},
 		{"depends-on", "| Crate | Path | Kind | Version | Description |"},
@@ -38,14 +40,15 @@ func TestCratesHideSpelling(t *testing.T) {
 		{`"path, kind"`, "| Crate | Version | Depends on | Description |"},
 		{"path,kind,version,depends,description", "| Crate |"},
 	} {
-		got := updateTwice(t, columnsRepo(t, "hide="+c.hide), "docs/p.md")
+		got := updateTwiceWith(t, opts, columnsRepo(t, "hide="+c.hide), "docs/p.md")
 		wantIn(t, got, c.want+"\n")
 	}
 }
 
 func TestCratesHideWithColumns(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	got := updateTwice(t, columnsRepo(t, "match=a hide=path,kind,version,depends,description columns=metadata.fixture.owner,metadata.fixture.docs.tier"), "docs/p.md")
+	t.Parallel()
+	opts := noCargoOptions(t)
+	got := updateTwiceWith(t, opts, columnsRepo(t, "match=a hide=path,kind,version,depends,description columns=metadata.fixture.owner,metadata.fixture.docs.tier"), "docs/p.md")
 	wantIn(t, got,
 		"| Crate | owner | tier |\n|---|---|---|\n",
 		"| `a` | team \\| one | gold |\n",
@@ -53,8 +56,9 @@ func TestCratesHideWithColumns(t *testing.T) {
 }
 
 func TestCratesHideColumnsNotHideable(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	rc, log := docgen(t, columnsRepo(t, "hide=owner columns=metadata.fixture.owner"), "check")
+	t.Parallel()
+	opts := noCargoOptions(t)
+	rc, log := docgenWith(t, opts, columnsRepo(t, "hide=owner columns=metadata.fixture.owner"), "check")
 	if rc != 1 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}
@@ -62,8 +66,9 @@ func TestCratesHideColumnsNotHideable(t *testing.T) {
 }
 
 func TestCratesHideUnchangedWithout(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	got := updateTwice(t, columnsRepo(t, "match=a"), "docs/p.md")
+	t.Parallel()
+	opts := noCargoOptions(t)
+	got := updateTwiceWith(t, opts, columnsRepo(t, "match=a"), "docs/p.md")
 	wantIn(t, got,
 		"| Crate | Path | Kind | Version | Depends on | Description |\n|---|---|---|---|---|---|\n| `a` | `crates/a` | lib | 1.0.0 |  |  |\n",
 	)

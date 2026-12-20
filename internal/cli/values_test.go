@@ -3,6 +3,7 @@ package cli
 import (
 	"go/build"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -185,15 +186,16 @@ func TestCgoFieldType(t *testing.T) {
 	wantNotIn(t, got, "_Ctype_")
 }
 
-//nolint:paralleltest // sets the environment
 func TestNoGoCommand(t *testing.T) {
+	t.Parallel()
 	root := writeRepo(t, map[string]string{
 		"go.mod":    pageModule,
 		"p/p.go":    "package p\n\nconst V = 7\n",
 		"docs/p.md": constPages("V"),
 	})
-	t.Setenv("PATH", t.TempDir())
-	rc, log := docgen(t, root, "update")
+	opts := testOptions(t)
+	opts.goPath = filepath.Join(t.TempDir(), "no-go")
+	rc, log := docgenWith(t, opts, root, "update")
 	if rc != 1 {
 		t.Fatalf("rc %d, log:\n%s", rc, log)
 	}

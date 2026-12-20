@@ -62,15 +62,15 @@ func TestCConstPrintValue(t *testing.T) {
 }
 
 func TestCConstPrintValueNoCargo(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	t.Parallel()
 	root := pageRepo(t, map[string]string{"native/limits.h": cConstHeader, "docs/p.md": cConstMarker("name=SIZE print=value")})
-	wantIn(t, updateTwice(t, root, "docs/p.md"), "`0x10`")
+	wantIn(t, updateTwiceWith(t, noCargoOptions(t), root, "docs/p.md"), "`0x10`")
 }
 
 func TestCConstNoCargo(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	t.Parallel()
 	root := pageRepo(t, map[string]string{"native/limits.h": cConstHeader, "docs/p.md": cConstMarker("name=PORT")})
-	wantIn(t, updateTwice(t, root, "docs/p.md"), "`4001`")
+	wantIn(t, updateTwiceWith(t, noCargoOptions(t), root, "docs/p.md"), "`4001`")
 }
 
 func TestCConstErrors(t *testing.T) {
