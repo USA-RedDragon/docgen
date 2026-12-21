@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: write
       packages: read
-    uses: USA-RedDragon/reusable-actions/.github/workflows/goreleaser.yaml@27761db3a195bf97dcbc0727fdf1fb311c91cb06 # v2.0.35
+    uses: USA-RedDragon/reusable-actions/.github/workflows/goreleaser.yaml@fef388433a53bf1b66ba5f578496e5acd431bac5 # v2.0.42
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
 
