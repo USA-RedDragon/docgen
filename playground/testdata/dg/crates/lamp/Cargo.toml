@@ -7,4 +7,4 @@ publish = false
 description = "A dimmable lamp, the Rust crate of the docgen playground sample"
 
 [dependencies]
-thiserror = "=2.0.21"
+thiserror = "=2.0.30"
