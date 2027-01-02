@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: write
       packages: read
-    uses: USA-RedDragon/reusable-actions/.github/workflows/goreleaser.yaml@fef388433a53bf1b66ba5f578496e5acd431bac5 # v2.0.42
+    uses: USA-RedDragon/reusable-actions/.github/workflows/goreleaser.yaml@194fb4a7e0de774f70035934b3bd1a9c222df4ad # v2.0.44
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -65,7 +65,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
