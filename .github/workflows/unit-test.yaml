@@ -24,7 +24,7 @@ jobs:
       - name: Generate GitHub App Token
         id: app-token
         if: inputs.coverage
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.AUTO_COMMIT_APP_ID }}
           private-key: ${{ secrets.app_key }}
@@ -35,12 +35,12 @@ jobs:
           token: ${{ steps.app-token.outputs.token || github.token }}
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - run: go generate ./...
 
@@ -68,7 +68,7 @@ jobs:
         run: |
           env CGO_ENABLED=0 go test -timeout 60m -v ./... -coverprofile coverage.out -coverpkg=./... -covermode count
 
-      - uses: USA-RedDragon/reusable-actions/coverage@b9e60cfc319a8e91f51c16dad67e6b35cd61de71 # v2.0.36
+      - uses: USA-RedDragon/reusable-actions/coverage@194fb4a7e0de774f70035934b3bd1a9c222df4ad # v2.0.44
         if: always() && inputs.coverage
         with:
           file: coverage.out
